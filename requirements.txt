@@ -3,3 +3,4 @@ scipy>=1.10
 matplotlib>=3.6
 torch>=2.2
 pytest>=8
+numba>=0.59   # only for scripts/mc_psf.py
