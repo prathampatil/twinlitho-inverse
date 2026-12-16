@@ -47,7 +47,7 @@ def margin_loss(sims, target, dose, k, margin, lam, weights=None):
 
 
 def margin_inverse(sims, target, initial=None, k=DEFAULTS['k'], margin=DEFAULTS['margin'],
-                   lam=DEFAULTS['lam'], maxiter=DEFAULTS['maxiter'], weights=None):
+                   lam=DEFAULTS['lam'], maxiter=DEFAULTS['maxiter'], weights=None, options=None):
     """Optimise a bounded dose map for `target` under one or more simulators.
 
     Returns (dose, info) where info holds the final loss and iteration count.
@@ -64,6 +64,6 @@ def margin_inverse(sims, target, initial=None, k=DEFAULTS['k'], margin=DEFAULTS[
 
     res = minimize(fun, x0.ravel(), jac=True, method='L-BFGS-B',
                    bounds=[(0.0, cap)] * target.size,
-                   options=dict(maxiter=maxiter, maxcor=20))
+                   options=dict(maxiter=maxiter, maxcor=20, **(options or {})))
     dose = np.clip(res.x.reshape(target.shape), 0, cap)
     return dose, dict(loss=float(res.fun), iterations=int(res.nit))

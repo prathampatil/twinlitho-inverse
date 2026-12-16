@@ -142,6 +142,33 @@ What this says, honestly:
 
 Run it with `python scripts/stress_test.py` (about 5 minutes; writes `results/stress_test.csv`).
 
+## A planner that tolerates dose and blur errors
+
+`tli/robust.py` plans one dose map against a grid of nine plausible processes: dose x 0.9 / 1.0 / 1.1 and beam blur x 0.9 / 1.0 / 1.3 (the "wide" grid; "narrow" is half as wide). It minimises either the average margin loss over the grid or a soft maximum, which focuses on the processes the plan handles worst. Drift is left out on purpose: averaging over drift smears the plan, so drift is measured with a calibration print instead.
+
+**Protocol, so the test cannot be tuned to:** `scripts/robust_eval.py validate` tries 8 settings (grid width x average/worst-case x margin 0.10/0.15) on validation layouts (seeds 12000+) under random lab errors (RNG seed 1). Each trial draws dose ±10 %, blur -10 % to +30 %, sub-pixel drift ±0.5 px, shot noise up to 5 %, resist variation up to 3 %, diffusion up to 0.5 nm and a PSF tail up to 8 %, all scored by the independent FFT simulator. The rule fixed in advance picks the best mean IoU under lab errors, and writes it to `results/robust_choice.json`: wide grid, worst-case, margin 0.10. `scripts/robust_eval.py test` refuses to run without that file. It then runs once, with no tuning, on new layouts (seeds 13000+) and new errors (RNG seed 2).
+
+Sealed test, 16 unseen layouts, SEM PMMA/Si, mean IoU:
+
+| | Host v2 inverse | Ours, nominal | Ours, robust (frozen) |
+|---|---|---|---|
+| No error | 0.30 | 0.85 | 0.87 |
+| Random lab errors, mean of 6 per layout | 0.24 | 0.62 | **0.71** |
+| Random lab errors, worst of 6 | 0.17 | 0.45 | **0.58** |
+| Process window (dose scales 0.80-1.20 with IoU >= 0.9) | 0.01 | 0.20 | **0.32** |
+| Dose -8 % / +8 % | 0.23 / 0.41 | 0.73 / 0.74 | 0.81 / 0.79 |
+| Beam blur +25 % | 0.19 | 0.54 | 0.69 |
+| Half-pixel drift | 0.30 | 0.73 | 0.75 |
+| All errors together, milder | 0.18 | 0.54 | 0.68 |
+| Time per plan | 44 ms | 37 ms | 3.0 s |
+
+Caveats:
+
+- The blur +25 % and dose ±8 % rows lie inside the planner's grid, so a gain there is expected. Drift, diffusion, PSF tail and noise are not in the grid. There the gain is small (0.73 to 0.75 for drift) or none (diffusion).
+- It is 80 times slower than the nominal solver, because it simulates nine processes per step.
+- On 3 of the 16 layouts it is slightly worse or equal under lab errors. The largest loss is the L-bend seed 13001, 0.91 to 0.84.
+- Absolute IoU under realistic errors is still only about 0.7. Measuring the real blur and dose remains the biggest win.
+
 ## Limitations and failures
 
 - The CNN is trained for one nominal process. Like every planner here, it can't fix drift it doesn't know about.
