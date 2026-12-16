@@ -116,6 +116,32 @@ Upload `*_inverse.json` and `*_digital_twin.json` to the portal. We checked the 
 
 Our worst unseen case is SEM PMMA/Si dots seed 7002 (IoU 0.27): 9-pixel dots, 1.5 nm across, under an effective core blur of 1.39 nm. Those dots are below what this beam can resolve, so no dose map prints them separately. The blind test repeats the main lesson: an unknown drift ruins any plan, so measure the process first (one calibration print, `tli/shift.py`).
 
+## Are we gaming the scorer? A stress test on hidden physics
+
+Every score above is measured with the same simulator that the planner optimised against. A plan can exploit that model's exact blur, threshold and pixel grid, so the score may say more about fitting the scorer than about printing well. `scripts/stress_test.py` breaks that link. Plans are made on the nominal model as usual, then scored by an independent simulator, written separately (padded FFT, not the host's code), with physics changes the planner is never told about. It first checks that this simulator agrees with the host's at nominal settings. Layouts are 16 unseen ones (SEM PMMA/Si, new seeds, host families and novel shapes).
+
+| Hidden change | Uniform | Host v2 inverse | Ours | Ours, dwell ticks | Ours, no margin |
+|---|---|---|---|---|---|
+| none | 0.20 | 0.44 | 0.94 | 0.95 | 0.91 |
+| gain -8 % / +8 % | 0.14 / 0.29 | 0.39 / 0.53 | 0.82 / 0.84 | 0.84 / 0.86 | 0.68 / 0.81 |
+| beam core 25 % wider | 0.13 | 0.33 | 0.69 | 0.69 | 0.65 |
+| half-pixel drift | 0.20 | 0.46 | 0.81 | 0.81 | 0.80 |
+| 5 % shot noise | 0.20 | 0.44 | 0.94 | 0.95 | 0.91 |
+| 3 % resist threshold variation | 0.21 | 0.45 | 0.92 | 0.93 | 0.88 |
+| 0.5 nm acid diffusion | 0.18 | 0.42 | 0.91 | 0.91 | 0.88 |
+| 8 % exponential PSF tail | 0.18 | 0.42 | 0.91 | 0.92 | 0.88 |
+| all of these, milder, at once | 0.12 | 0.32 | 0.65 | 0.66 | 0.60 |
+| process window (share of dose scales 0.80-1.20 with IoU >= 0.9) | 0.00 | 0.04 | 0.25 | 0.32 | 0.20 |
+
+What this says, honestly:
+
+- The ranking holds under every change: our plans beat the host's everywhere, so the gap isn't an artefact of scoring on the planning model.
+- The safety margin earns its keep: removing it lowers every row, most for a dose that is 8 % low (0.82 vs 0.68).
+- The absolute numbers are optimistic. A beam 25 % blurrier than modelled, or several small errors together, takes us from about 0.94 to 0.65-0.69. The process window is narrow: IoU 0.9 survives only about ±5 % dose error. Knowing the real blur and gain, from a calibration print, matters more than any planner change.
+- Noise that averages out (shot noise, resist variation) costs almost nothing. Systematic errors (blur, gain, drift) cost the most.
+
+Run it with `python scripts/stress_test.py` (about 5 minutes; writes `results/stress_test.csv`).
+
 ## Limitations and failures
 
 - The CNN is trained for one nominal process. Like every planner here, it can't fix drift it doesn't know about.
