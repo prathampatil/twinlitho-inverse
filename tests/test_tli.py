@@ -45,3 +45,18 @@ def test_torch_twin_matches_numpy():
     a = nominal.forward(d)
     b = TorchTwin(nominal)(torch.tensor(d, dtype=torch.float32)[None, None])[0, 0].numpy()
     assert np.abs(a - b).max() < 1e-5
+
+
+def test_v2_adjoint_and_portal_pair():
+    import numpy as np
+    from tli import v2
+    tw = v2.tw
+    s = tw.Settings.preset('SEM', 'PMMA/Si', family='bowtie', seed=2026)
+    sim = v2.V2Sim(s)
+    rng = np.random.default_rng(0)
+    a, b = rng.random((80, 80)), rng.random((80, 80))
+    assert np.isclose((sim.forward(a) * b).sum(), (a * sim.adjoint(b)).sum())
+    t = tw.layout('bowtie', 2026)
+    dose, _ = v2.solve(s, t)
+    r = v2.evaluate_pair(*v2.portal_files(s, t, dose))
+    assert r['inverse_iou'] == r['virtual_iou'] > 0.9

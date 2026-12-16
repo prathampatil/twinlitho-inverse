@@ -89,12 +89,39 @@ A trained model is included at `models/unet_nominal.pt`, so `run_cnn_benchmark.p
 - CNN training: 2000 procedurally generated lines, dots and rings layouts from seeds 1000–2999, generated with the host's own `geometry()`. This is more layouts than the host's 36, but from the same generator and families. Bowties are never seen in training.
 - Process-shift prior (drift ±2 px, gain ±15 %, core ±30 %) was fixed as a generic tolerance. Strategy choice was made on 8 shifts sampled from it (`results/process_shift_validation.csv`), not on the host's shift. The host's shift lies inside this prior.
 
+## Testing on the host's v2 engine, its portal, and unseen layouts
+
+The host also ships a v2.0 engine (`twinlitho_workflows.py`, vendored in `third_party/twinlitho/`) and an evaluation portal, `challenge.html` in the host repo. The portal scores a pair of JSON files: the planned dose (inverse IoU) and the same dose after a virtual instrument turns it into whole dwell ticks (virtual IoU). `tli/v2.py` runs our margin solver on the exact v2 physics (probe-widened core, truncated kernels), then refines the dose on the instrument's dose grid (one tick = 0.133 dose units at 10 pA), so planned and delivered doses are the same map.
+
+```bash
+# The portal's default case, SEM PMMA/Si bowtie seed 2026 at 10 pA -> two JSON files in submissions/
+python scripts/external_eval.py case
+# Any preset, family or seed, or your own 80 x 80 target (image, white = expose; or .npy)
+python scripts/external_eval.py case --mode STEM --material HSQ/Si --family rings --seed 12345
+python scripts/external_eval.py case --mask my_shape.png
+# Unseen-layout sweep: 4 presets x (4 host families + crosses, L-bends, letters, random polygons) x 3 new seeds
+python scripts/external_eval.py sweep        # -> results/external_sweep.csv (~10 min)
+# Hidden process: plan on nominal settings, score on random drift, gain and blur
+python scripts/external_eval.py blind
+```
+
+Upload `*_inverse.json` and `*_digital_twin.json` to the portal. We checked the default pair with the portal's own JavaScript `evaluatePair`, run in headless Chromium: it accepts the files and gives the scores below.
+
+| Test | Host v2 inverse | Ours |
+|---|---|---|
+| Portal default case (inverse / virtual IoU) | 0.756 / 0.756 | **0.967 / 0.967** |
+| Host families, new seeds, 4 presets (mean virtual IoU, n = 48) | 0.557 | **0.955** |
+| Shapes the host never generates, 4 presets (n = 48) | 0.703 | **0.978** |
+| Hidden process shift, 40 layouts: plan on nominal / on true settings | | 0.402 / 0.823 |
+
+Our worst unseen case is SEM PMMA/Si dots seed 7002 (IoU 0.27): 9-pixel dots, 1.5 nm across, under an effective core blur of 1.39 nm. Those dots are below what this beam can resolve, so no dose map prints them separately. The blind test repeats the main lesson: an unknown drift ruins any plan, so measure the process first (one calibration print, `tli/shift.py`).
+
 ## Limitations and failures
 
 - The CNN is trained for one nominal process. Like every planner here, it can't fix drift it doesn't know about.
 - Our worst held-out case is a sparse dot array (dots seed 103, IoU 0.81, figure 2, bottom row). Its dots are 1.8 nm across, close to the 1.1 nm core blur, so a few edge pixels are always wrong, and each one costs a lot of IoU on so few pixels.
 - The robust ensemble planner costs about 10× more time and slightly *lowers* validation IoU (0.45 vs 0.46). Averaging over drift blurs the plan instead of hedging it. We report it as a negative result.
-- The v2.0 drive-mode extension (virtual dwell recipes) was not attempted. All of this work is on the primary inverse benchmark.
+- The v2.0 drive mode is covered only for the default instrument (10 pA, serpentine). We did not optimise dwell order or settle time.
 - The Monte Carlo uses bulk Si and a thin-resist approximation. It has no secondary electrons and no resist chemistry.
 
 ## Layout
