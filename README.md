@@ -1,0 +1,115 @@
+# twinlitho-inverse
+
+**Threshold-aware inverse dose design for electron-beam lithography.** This is a submission to the MIC Hackathon 3 challenge *3.21 TwinLitho: machine learning for forward, inverse and digital twin-driven electron-beam lithography in SEM and STEM* (host: Kenan Elibol, MPI-FKF).
+
+The task: given a binary target nanopattern (80 × 80 px, 0.5 nm/px), return a bounded dose map (0 to 4, threshold units) that prints the target after blur and threshold development. Scoring is mean IoU on three host splits: held-out layouts, unseen bowties, and a shifted process.
+
+![Benchmark](figures/fig1_benchmark.png)
+
+## Results (host protocol, mean over layouts)
+
+| Method | Held-out layouts (12) | Unseen bowties (8) | Process shift (12) | Time per layout |
+|---|---:|---:|---:|---:|
+| Uniform dose (host) | 0.129 | 0.652 | 0.003 | — |
+| Physics, 35 steps (host) | 0.320 | 0.795 | 0.082 | 52 ms |
+| Ridge ML (host, reference CSV) | 0.207 | 0.794 | 0.097 | 1.2 ms |
+| Ridge ML + 5 refinement steps (host) | 0.240 | 0.762 | 0.069 | 12 ms |
+| **Margin solver (ours)** | **0.928** | **0.979** | 0.198 | 45 ms |
+| **Physics-loss CNN (ours)** | **0.949** | 0.935 | 0.222 | 13 ms |
+| **CNN + 20 margin-solver steps (ours)** | **0.954** | **0.985** | 0.223 | 31 ms |
+
+Separate category, outside the host's "nominal planner inputs" rule:
+
+| Method | Process shift (12) |
+|---|---:|
+| Margin solver + **one calibration test print** (ours) | **0.818** |
+| Oracle: margin solver with the true shifted process | 0.830 |
+
+Every method has zero missing contours on held-out layouts and bowties. The host physics baseline misses 4 of 12. All per-layout rows, including Dice, contour distance and mean dose, are in [`results/benchmark.csv`](results/benchmark.csv), in the host's CSV format. Our reproduction of the host's Uniform and Physics 35 rows matches their reference CSV exactly; `scripts/run_benchmark.py` asserts this. Host ML rows are copied from their reference CSV.
+
+## What we changed, and why it works
+
+### 1. Margin loss instead of squared error (the main gain)
+
+The host baseline fits the exposure to 1.4 × target with a squared error. Development is a hard threshold at exposure 1, so the only thing that matters is which side of 1 each pixel lands on. Squared error asks every exposed pixel to hit one value, which a blurred dose can't reach near edges. It also spends effort on pixels that already develop correctly.
+
+We penalise each pixel only for being on the wrong side of the threshold, or inside a safety margin *m*, using a smooth hinge:
+
+- inside the target: softplus(k · ((1 + m) − E)) / k
+- outside the target: softplus(k · (E − (1 − m))) / k
+
+We add a small dose cost λ·mean(dose) and solve with bounded L-BFGS-B, so 0 ≤ dose ≤ 4 holds exactly. Gradients come from the simulator's own adjoint (`tli/solver.py`). k = 24, m = 0.10 and λ = 1e-3 were chosen on our own validation layouts (seeds 50–61). The host test splits were not used for tuning (`results/tuning.csv`).
+
+![Examples](figures/fig2_examples.png)
+
+### 2. A CNN trained through the physics, with no dose labels
+
+A small U-Net (`tli/cnn.py`) maps a target to a dose in one pass. It is trained by back-propagating the same margin loss through a PyTorch copy of the TwinLitho forward model. That copy matches the NumPy simulator to within 5e-7 (unit test). The network never sees a solver output, so it learns to solve the inverse problem itself. It beats the solver it replaces on held-out layouts (0.949 vs 0.928) and is 3.5× faster. On never-seen bowties it drops to 0.935, and 20 solver steps from its output bring that back to 0.985.
+
+### 3. Process shift: drift can't be averaged away, but it can be measured once
+
+The host's shifted process moves the beam by (+2, +1) px (1 nm and 0.5 nm), lowers gain to 0.87 and widens the core blur to 1.35 nm. On 1–4 nm features, a 1 nm misregistration alone ruins IoU whatever the dose. So the nominal plan, our robust ensemble planner (0.251), and the CNN all stay near 0.2.
+
+What does work is what a lab would do: expose one fixed calibration pattern, look at the developed result, and fit drift, gain and core width to it (`tli/shift.py`). On the host shift, the fit recovers drift exactly, gain to 0.875 (true 0.870) and core to 1.35 nm. Replanning with the fitted model gives 0.818 IoU, against 0.830 when the true process is known. On 8 other shifts drawn from a tolerance prior, the calibrated plan matches the oracle (0.914 vs 0.914). This uses one extra exposure, so it is reported separately from the protocol-compliant results.
+
+![Process shift](figures/fig3_process_shift.png)
+
+### 4. Physics check: what the "halo" really is (Monte Carlo)
+
+We used our own validated single-scattering Monte Carlo electron simulator (`third_party/bse_sim`, from the author's buried-bse project, Joy 1995 physics) on bulk Si. It records where backscattered electrons re-cross the resist and how much energy they deposit there. At 30 keV the backscatter-to-forward energy ratio is η_E ≈ 0.49 (backscatter coefficient η = 0.163). The halo is about 2.5 µm wide (σ), and only 0.07 % of its energy lands within the 40 nm benchmark field (`results/mc_psf.csv`).
+
+So the benchmark's 13 nm, 18 % halo is not substrate backscatter. At these scales, substrate backscatter is an almost uniform background whose level depends on pattern density over micrometres. It acts like a gain change of up to roughly 1 + 0.49 × (local density). That is the same kind of shift as the host's gain of 0.87, and it is another reason a calibration print, rather than a fixed model, is needed in practice. The MC has no fast secondary electrons, so it cannot validate a nm-scale halo from those. We only rule out substrate backscatter as its source.
+
+![MC halo](figures/fig4_mc_halo.png)
+
+## Reproduce
+
+Python 3.10+ on CPU. Total run time is about 25 minutes on 4 cores, most of it CNN training.
+
+```bash
+pip install -r requirements.txt
+python scripts/tune_solver.py          # validation-only hyperparameter grid  (~4 min)
+python scripts/run_benchmark.py        # host baselines + margin solver      (~1 min)
+python scripts/process_shift.py        # robust / calibrated / oracle         (~3 min)
+python scripts/train_cnn.py            # physics-loss U-Net, seed 0           (~11 min)
+python scripts/run_cnn_benchmark.py    # CNN rows                             (<1 min)
+python scripts/mc_psf.py               # Monte Carlo halo (needs numba)       (~2 min)
+python scripts/make_figures.py
+python -m pytest -q tests
+```
+
+A trained model is included at `models/unet_nominal.pt`, so `run_cnn_benchmark.py` runs without retraining.
+
+**Timing protocol (host's):** `perf_counter` around dose prediction only. Training and forward scoring are outside the timer. The CNN is timed single-threaded. The solvers use NumPy's default threading. Machine: 4-core cloud CPU, no GPU.
+
+## Data use and splits
+
+- Host splits unchanged: train seeds 0–11, held-out 100–103 (lines, dots, rings), bowties 200–207, and the shifted process (dx = 4, dy = 0, gain = 0.87, core = 1.35). The planner always gets the nominal process, except in the clearly labelled calibrated and oracle rows.
+- Hyperparameters: validation seeds 50–61 only.
+- CNN training: 2000 procedurally generated lines, dots and rings layouts from seeds 1000–2999, generated with the host's own `geometry()`. This is more layouts than the host's 36, but from the same generator and families. Bowties are never seen in training.
+- Process-shift prior (drift ±2 px, gain ±15 %, core ±30 %) was fixed as a generic tolerance. Strategy choice was made on 8 shifts sampled from it (`results/process_shift_validation.csv`), not on the host's shift. The host's shift lies inside this prior.
+
+## Limitations and failures
+
+- The CNN is trained for one nominal process. Like every planner here, it can't fix drift it doesn't know about.
+- Our worst held-out case is a sparse dot array (dots seed 103, IoU 0.81, figure 2, bottom row). Its dots are 1.8 nm across, close to the 1.1 nm core blur, so a few edge pixels are always wrong, and each one costs a lot of IoU on so few pixels.
+- The robust ensemble planner costs about 10× more time and slightly *lowers* validation IoU (0.45 vs 0.46). Averaging over drift blurs the plan instead of hedging it. We report it as a negative result.
+- The v2.0 drive-mode extension (virtual dwell recipes) was not attempted. All of this work is on the primary inverse benchmark.
+- The Monte Carlo uses bulk Si and a thin-resist approximation. It has no secondary electrons and no resist chemistry.
+
+## Layout
+
+```
+tli/solver.py        margin loss + L-BFGS-B inverse solver
+tli/cnn.py           PyTorch forward model, U-Net, physics-loss training
+tli/shift.py         robust ensemble, calibration pattern + fit
+tli/bench.py         host protocol: splits, processes, scoring, CSV
+scripts/             one script per result (see Reproduce)
+results/             benchmark.csv and all intermediate tables/logs
+figures/             figures 1–4
+third_party/         TwinLitho simulator (MIT, unchanged, upstream commit in UPSTREAM_COMMIT); bse_sim MC
+```
+
+## Credits
+
+Challenge, simulator and baselines: Kenan Elibol (MPI-FKF), [KenanElibol/TwinLitho](https://github.com/KenanElibol/TwinLitho), MIT licence. Monte Carlo: the author's buried-bse simulator (vendored in `third_party/bse_sim`). Built for MIC Hackathon 3, December 2026.
