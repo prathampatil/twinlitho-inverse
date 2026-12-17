@@ -1,4 +1,4 @@
-/* Page behaviour: hero stack, playground, results table, tabs, video. */
+/* Page behaviour: hero strip, playground, result charts, video. */
 (function () {
   'use strict';
   const N = 80, CAP = 4;
@@ -6,7 +6,7 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
   // ---------------------------------------------------------------- colours
-  const STOPS = [[0, [5, 8, 10]], [0.25, [45, 78, 82]], [0.5, [112, 147, 144]], [0.78, [249, 157, 27]], [1, [251, 240, 220]]];
+  const STOPS = [[0, [255, 255, 255]], [0.25, [207, 225, 224]], [0.5, [112, 147, 144]], [0.75, [0, 91, 141]], [1, [29, 39, 48]]];
   function cmap(v) {
     v = Math.max(0, Math.min(1, v));
     for (let i = 1; i < STOPS.length; i++) {
@@ -18,7 +18,7 @@
     return STOPS[STOPS.length - 1][1];
   }
   const LUT = Array.from({ length: 256 }, (_, i) => cmap(i / 255));
-  const C = { teal: [140, 195, 189], orange: [249, 157, 27], red: [239, 106, 106], bg: [5, 8, 10], ink: [244, 241, 234] };
+  const C = { ok: [0, 91, 141], miss: [249, 157, 27], extra: [174, 82, 36], bg: [255, 255, 255], ink: [29, 39, 48], grid: [241, 237, 230] };
 
   // Render an 80x80 field into a canvas scaled by s, then optionally outline the target.
   function paint(canvas, colorAt, outline) {
@@ -31,7 +31,7 @@
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
     if (outline) {
-      ctx.strokeStyle = 'rgba(244,241,234,0.85)'; ctx.lineWidth = Math.max(1, s / 3); ctx.beginPath();
+      ctx.strokeStyle = 'rgba(29,39,48,0.9)'; ctx.lineWidth = Math.max(1, s / 3); ctx.beginPath();
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         const v = outline[y * N + x] > 0.5;
         if (x < N - 1 && v !== (outline[y * N + x + 1] > 0.5)) { ctx.moveTo((x + 1) * s, y * s); ctx.lineTo((x + 1) * s, (y + 1) * s); }
@@ -46,7 +46,7 @@
   function drawPrint(cv, print, target, withOutline = true) {
     paint(cv, i => {
       const p = print[i] > 0.5, t = target[i] > 0.5;
-      return p && t ? C.teal : t ? C.orange : p ? C.red : C.bg;
+      return p && t ? C.ok : t ? C.miss : p ? C.extra : C.bg;
     }, withOutline ? target : null);
   }
 
@@ -76,37 +76,31 @@
   function deliver(m) { const cb = pending.get(m.id); if (cb) cb(m); if (m.kind === 'ours') pending.delete(m.id); }
   if (worker) worker.onmessage = ev => deliver(ev.data);
 
-  // ---------------------------------------------------------------- hero stack
-  const stack = $('#stack');
-  const planes = $$('.plane', stack);
-  const tags = $$('.tags span', stack);
-  const GAP = 84, HERO_SEED = 11;
-  const VIEWS = {
-    layers: i => ({ t: `translateY(${(i - 1.5) * GAP - 30}px) rotateX(58deg) rotateZ(-45deg)`, o: 1 }),
-    dose: i => (i === 1 ? { t: 'translateY(-30px) rotateX(0) rotateZ(0) scale(1.4)', o: 1 } : { t: `translateY(${(i - 1.5) * GAP - 30}px) rotateX(58deg) rotateZ(-45deg) scale(.8)`, o: 0 }),
-    print: i => (i === 3 ? { t: 'translateY(-30px) rotateX(0) rotateZ(0) scale(1.4)', o: 1 } : { t: `translateY(${(i - 1.5) * GAP - 30}px) rotateX(58deg) rotateZ(-45deg) scale(.8)`, o: 0 }),
-  };
-  function setView(v) {
-    planes.forEach((p, i) => { const s = VIEWS[v](i); p.style.transform = s.t; p.style.opacity = s.o; p.style.zIndex = 10 - i; });
-    tags.forEach((t, i) => { t.style.transform = `translateY(calc(${(i - 1.5) * GAP - 30}px - 50%))`; t.style.opacity = v === 'layers' ? 1 : 0; });
-    $$('.stack-fig .seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
-  }
-  $$('.stack-fig .seg button').forEach(b => b.addEventListener('click', () => { heroAuto = false; setView(b.dataset.view); }));
-  setView('layers');
-  let heroAuto = true;
-  (function heroCompute() {
-    const target = TL.geometry('bowtie', HERO_SEED);
-    planes.forEach(p => { const c = p.querySelector('canvas'); c.width = c.height = 240; });
-    const cvs = planes.map(p => p.querySelector('canvas'));
+  // ---------------------------------------------------------------- hero strip
+  (function heroStrip() {
+    const cvs = $$('.steps canvas');
+    const target = TL.geometry('bowtie', 11);
+    const plans = {};
+    let shown = 'ours';
+    cvs.forEach(c => { c.width = c.height = 240; });
     drawTarget(cvs[0], target);
     [1, 2, 3].forEach(i => paint(cvs[i], () => C.bg));
+    function show(which) {
+      shown = which;
+      $$('.toggle button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.plan === which)));
+      const m = plans[which];
+      if (!m) return;
+      drawDose(cvs[1], m.dose);
+      drawExposure(cvs[2], m.exposure);
+      drawPrint(cvs[3], m.print, target);
+    }
+    $$('.toggle button').forEach(b => b.addEventListener('click', () => show(b.dataset.plan)));
     plan({ target: Array.from(target), preset: 'SEM PMMA/Si', err: {} }, m => {
-      if (m.kind === 'progress') drawDose(cvs[1], m.dose);
-      if (m.kind === 'ours') { drawDose(cvs[1], m.dose); drawExposure(cvs[2], m.exposure); drawPrint(cvs[3], m.print, target); }
+      if (m.kind === 'progress') { if (shown === 'ours') drawDose(cvs[1], m.dose); return; }
+      plans[m.kind] = m;
+      $(m.kind === 'host' ? '#v-host' : '#v-ours').firstChild.textContent = m.iou.toFixed(3);
+      if (m.kind === shown) show(shown);
     });
-    const order = ['layers', 'dose', 'print'];
-    let k = 0;
-    setInterval(() => { if (!heroAuto || document.hidden) return; k = (k + 1) % order.length; setView(order[k]); }, 4200);
   })();
 
   // ---------------------------------------------------------------- playground
@@ -119,7 +113,7 @@
   brush.addEventListener('input', () => { $('#brush-out').textContent = brush.value; });
 
   function renderPad() {
-    paint(pad, i => target[i] > 0.5 ? [244, 241, 234] : ((i % N) % 20 === 0 || Math.floor(i / N) % 20 === 0) ? [11, 17, 21] : C.bg);
+    paint(pad, i => target[i] > 0.5 ? C.ink : ((i % N) % 20 === 0 || Math.floor(i / N) % 20 === 0) ? C.grid : C.bg);
     let c = 0; for (const v of target) c += v > 0.5; $('#px-count').textContent = `${c} px exposed`;
   }
   function pushHistory() { history.push(target.slice()); if (history.length > 40) history.shift(); }
@@ -265,40 +259,34 @@
     c.toBlob(b => download('my_shape.png', b));
   });
 
-  // ---------------------------------------------------------------- results table
+  // ---------------------------------------------------------------- result charts
+  // Mean IoU from results/benchmark.csv (Python, host protocol).
   const METHODS = [
-    ['Uniform dose', 'host', [0.129, 0.652, 0.003], '—'],
-    ['Physics, 35 steps', 'host', [0.320, 0.795, 0.082], '52 ms'],
-    ['Ridge ML', 'host', [0.207, 0.794, 0.097], '1.2 ms'],
-    ['Ridge ML + 5 refinement steps', 'host', [0.240, 0.762, 0.069], '12 ms'],
-    ['Margin solver', 'ours', [0.928, 0.979, 0.198], '45 ms'],
-    ['Physics-loss U-Net', 'ours', [0.949, 0.935, 0.222], '13 ms'],
-    ['U-Net + 20 margin-solver steps', 'ours', [0.954, 0.985, 0.223], '31 ms'],
-    ['Margin solver + one calibration print', 'extra', [null, null, 0.818], '1 extra exposure'],
-    ['Oracle: margin solver, true process', 'extra', [null, null, 0.830], 'reference'],
+    ['Uniform dose', 'host', [0.129, 0.652, 0.003]],
+    ['Physics, 35 steps', 'host', [0.320, 0.795, 0.082]],
+    ['Ridge ML', 'host', [0.207, 0.794, 0.097]],
+    ['Ridge ML + 5 steps', 'host', [0.240, 0.762, 0.069]],
+    ['Margin solver', 'ours', [0.928, 0.979, 0.198]],
+    ['Physics-loss U-Net', 'ours', [0.949, 0.935, 0.222]],
+    ['U-Net + 20 solver steps', 'ours', [0.954, 0.985, 0.223]],
+    ['Solver + 1 calibration print', 'extra', [null, null, 0.818]],
+    ['Oracle: true process known', 'extra', [null, null, 0.830]],
   ];
-  const TITLES = [
-    ['0.93 held-out IoU.', 'Twelve layouts of lines, dots and rings the planners never trained or tuned on. The host physics baseline misses 4 of the 12 contours entirely; ours miss none.'],
-    ['0.98 on unseen bowties.', 'A shape family absent from training and tuning. The U-Net alone drops to 0.935; 20 solver steps from its output bring it to 0.985.'],
-    ['0.82 after one test print.', 'The host shifts the beam by 1 nm, lowers gain and widens the core. With nominal inputs every planner stays near 0.2. One calibration print, fitted then replanned, reaches 0.818 against an oracle 0.830.'],
+  const SPLITS = [
+    ['Held-out layouts', '12 lines, dots and rings layouts. The host physics baseline misses 4 contours entirely; ours miss none.'],
+    ['Unseen bowties', '8 layouts of a family absent from training and tuning.'],
+    ['Process shift', 'Held-out layouts printed with drift, lower gain and a wider core, while planners see the nominal beam.'],
   ];
-  const body = $('#bench-body');
-  function renderTable(split) {
-    const rows = METHODS.filter(m => m[2][split] !== null);
-    let html = '', sep = false;
-    for (const [name, who, v, time] of rows) {
-      if (who === 'ours' && !sep) { html += '<tr class="sep"><td colspan="4">Ours, protocol-compliant</td></tr>'; sep = true; }
-      if (who === 'extra' && sep !== 'x') { html += '<tr class="sep"><td colspan="4">Separate category: uses one extra exposure</td></tr>'; sep = 'x'; }
-      if (who === 'host' && !html) html += '<tr class="sep"><td colspan="4">Host baselines</td></tr>';
-      html += `<tr class="${who === 'host' ? '' : who}"><td>${name}</td><td class="dotcol" aria-hidden="true"><div class="dotbar"><span style="left:${(v[split] * 100).toFixed(1)}%"></span></div></td><td class="num iou">${v[split].toFixed(3)}</td><td class="num muted">${time}</td></tr>`;
-    }
-    body.innerHTML = html;
-    $('#res-title').textContent = TITLES[split][0];
-    $('#res-lede').textContent = TITLES[split][1];
-    $$('#split-btns button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.split === split)));
-  }
-  $$('#split-btns button').forEach(b => b.addEventListener('click', () => renderTable(+b.dataset.split)));
-  renderTable(0);
+  const GROUPS = { host: 'Host', ours: 'Ours', extra: 'Ours, one extra exposure' };
+  $('#multiples').innerHTML = SPLITS.map(([title, sub], k) => {
+    let last = '';
+    const rows = METHODS.filter(m => m[2][k] !== null).map(([name, who, v]) => {
+      const head = who !== last ? `<div class="group">${GROUPS[who]}</div>` : '';
+      last = who;
+      return `${head}<div class="bar ${who}"><div class="name"><span>${name}</span><b>${v[k].toFixed(3)}</b></div><div class="track"><div class="fill" style="--v:${(v[k] * 100).toFixed(1)}%"></div></div></div>`;
+    }).join('');
+    return `<div class="chart"><h3>${title}</h3><p class="sub">${sub}</p>${rows}</div>`;
+  }).join('');
 
   // ---------------------------------------------------------------- tabs
   $$('[data-tabs]').forEach(group => {
@@ -334,13 +322,15 @@
     vid.currentTime = +b.dataset.t; vid.play();
   }));
   vid.addEventListener('timeupdate', () => {
-    const t = vid.currentTime; let on = null;
-    $$('#chapters button').forEach(b => { if (t >= +b.dataset.t) on = b; });
-    $$('#chapters button').forEach(b => b.classList.toggle('on', b === on));
+    const t = vid.currentTime, bs = $$('#chapters button');
+    bs.forEach((b, i) => {
+      const a = +b.dataset.t, z = i + 1 < bs.length ? +bs[i + 1].dataset.t : (vid.duration || 120);
+      b.style.setProperty('--p', `${Math.max(0, Math.min(1, (t - a) / (z - a))) * 100}%`);
+    });
   });
 
   // ---------------------------------------------------------------- nav highlight
-  const links = $$('nav.toc a');
+  const links = $$('.top nav a');
   const io = new IntersectionObserver(entries => {
     entries.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); });
   }, { rootMargin: '-40% 0px -55% 0px' });
