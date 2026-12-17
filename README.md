@@ -275,7 +275,7 @@ tli/path.py          fewer shots and a shorter beam path for the v2 digital twin
 scripts/             one script per result (see Reproduce)
 results/             benchmark.csv and all intermediate tables/logs
 figures/             figures 1–4, before/after, explainers
-docs/                summary (SUMMARY.md, SUMMARY.pdf), video script and slides, related work, Valency notes
+docs/                summary (SUMMARY.md, SUMMARY.pdf), video script, teleprompter text and slides, related work, Valency notes
 third_party/         TwinLitho simulator (MIT, unchanged, upstream commit in UPSTREAM_COMMIT); bse_sim MC
 ```
 
