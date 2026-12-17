@@ -121,22 +121,24 @@
     <h2>The idea in two minutes.</h2>
     <p class="intro">A narrated walkthrough: the problem, the loss, the benchmark, and how far to trust it.</p>
     <div class="player" id="player">
-      <!-- Put the explainer at docs/media/twinlitho-explainer.mp4 and it appears here. -->
       <video id="vid" controls preload="metadata" playsinline poster="assets/fig/poster.jpg">
         <source src="media/twinlitho-explainer.mp4" type="video/mp4">
+        <track kind="captions" src="media/twinlitho-explainer.vtt" srclang="en" label="English">
       </video>
       <div class="soon"><div><b>Explainer video coming soon</b>The two-minute walkthrough will play here.</div></div>
     </div>
     <div class="timeline" id="chapters" role="group" aria-label="Video chapters">
-      <button type="button" data-t="0" style="--w:12"><i></i><time>0:00</time><span>Blur and a threshold</span></button>
-      <button type="button" data-t="12" style="--w:23"><i></i><time>0:12</time><span>The margin loss</span></button>
-      <button type="button" data-t="35" style="--w:20"><i></i><time>0:35</time><span>Benchmark and U-Net</span></button>
-      <button type="button" data-t="55" style="--w:22"><i></i><time>0:55</time><span>Gaming the scorer?</span></button>
-      <button type="button" data-t="77" style="--w:23"><i></i><time>1:17</time><span>Robust and closed loop</span></button>
-      <button type="button" data-t="100" style="--w:20"><i></i><time>1:40</time><span>Monte Carlo check</span></button>
+      <button type="button" data-t="0" style="--w:21"><i></i><time>0:00</time><span>The problem</span></button>
+      <button type="button" data-t="21" style="--w:15"><i></i><time>0:21</time><span>The key idea</span></button>
+      <button type="button" data-t="36" style="--w:14"><i></i><time>0:36</time><span>All 13 shape families</span></button>
+      <button type="button" data-t="50" style="--w:20"><i></i><time>0:50</time><span>Benchmark and portal</span></button>
+      <button type="button" data-t="70" style="--w:16"><i></i><time>1:10</time><span>Stress test</span></button>
+      <button type="button" data-t="86" style="--w:16"><i></i><time>1:26</time><span>Calibrate, then plan</span></button>
+      <button type="button" data-t="102" style="--w:10"><i></i><time>1:42</time><span>Physics check</span></button>
+      <button type="button" data-t="112" style="--w:7"><i></i><time>1:52</time><span>Code and results</span></button>
     </div>
     <div class="video-meta">
-      <span>2:00 · English narration</span>
+      <span>1:59 · English narration · captions available</span>
       <span><span id="dl-video"><a href="media/twinlitho-explainer.mp4" download>Download MP4</a> · </span><a href="https://github.com/prathampatil/twinlitho-inverse/blob/main/docs/SUMMARY.pdf">Two-page summary (PDF)</a></span>
     </div>
   </div>
