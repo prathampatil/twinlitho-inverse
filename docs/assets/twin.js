@@ -41,6 +41,30 @@
     }
   }
 
+  // Pivoted Cholesky of the n x n matrix of a 1-D Gaussian convolution: K ~ L L^T.
+  // Returns null when the kernel is not wide enough for this to pay off; the caller
+  // then keeps the direct convolution.
+  function lowRank(k, n) {
+    const rad = (k.length - 1) >> 1;
+    if (rad < n - 1) return null;                 // only kernels that span the whole field
+    const K = (i, j) => k[j - i + rad];
+    const d = new Float64Array(n); for (let i = 0; i < n; i++) d[i] = K(i, i);
+    const tol = 1e-15 * d[0], maxR = n >> 2, cols = [];
+    for (let r = 0; r < maxR; r++) {
+      let piv = 0; for (let i = 1; i < n; i++) if (d[i] > d[piv]) piv = i;
+      if (d[piv] <= tol) break;
+      const c = new Float64Array(n), sq = Math.sqrt(d[piv]);
+      for (let i = 0; i < n; i++) { let v = K(i, piv); for (const p of cols) v -= p[i] * p[piv]; c[i] = v / sq; }
+      for (let i = 0; i < n; i++) d[i] -= c[i] * c[i];
+      cols.push(c);
+    }
+    let rest = 0; for (let i = 0; i < n; i++) rest = Math.max(rest, d[i]);
+    if (rest > tol) return null;                  // did not converge: keep the exact passes
+    const r = cols.length, L = new Float64Array(n * r);
+    for (let q = 0; q < r; q++) for (let i = 0; i < n; i++) L[i * r + q] = cols[q][i];
+    return { L, r };
+  }
+
   function shift(a, n, dx, dy) {
     const out = new Float64Array(n * n);
     for (let y = 0; y < n; y++) {
@@ -57,14 +81,31 @@
       this.core = gaussian(this.p.core / this.p.pitch);
       this.halo = gaussian(this.p.halo / this.p.pitch);
       this.t1 = new Float64Array(n * n); this.t2 = new Float64Array(n * n);
+      this.haloL = lowRank(this.halo, n);
+      if (this.haloL) { const r = this.haloL.r; this.u1 = new Float64Array(n * r); this.u2 = new Float64Array(r * r); this.u3 = new Float64Array(r * r); }
     }
     blur(a) {
       const n = this.n, f = this.p.fraction, out = new Float64Array(n * n);
       conv1d(a, this.t1, n, this.core, 0); conv1d(this.t1, this.t2, n, this.core, 1);
       for (let i = 0; i < out.length; i++) out[i] = (1 - f) * this.t2[i];
-      conv1d(a, this.t1, n, this.halo, 0); conv1d(this.t1, this.t2, n, this.halo, 1);
+      if (this.haloL) this.haloBlurLowRank(a, this.t2);
+      else { conv1d(a, this.t1, n, this.halo, 0); conv1d(this.t1, this.t2, n, this.halo, 1); }
       for (let i = 0; i < out.length; i++) out[i] += f * this.t2[i];
       return out;
+    }
+    // Halo blur as K a K with K = L L^T (K is the n x n matrix of the 1-D halo
+    // convolution): out = L (L^T a L) L^T. Same result as the two direct passes
+    // to about 1e-15, in a fifth of the work, because the wide halo is smooth.
+    haloBlurLowRank(a, out) {
+      const n = this.n, { L, r } = this.haloL, A = this.u1, B = this.u2, Cm = this.u3;
+      // A = a L   (n x r)
+      for (let y = 0; y < n; y++) for (let q = 0; q < r; q++) { let s = 0; for (let x = 0; x < n; x++) s += a[y * n + x] * L[x * r + q]; A[y * r + q] = s; }
+      // B = L^T A (r x r)
+      for (let p = 0; p < r; p++) for (let q = 0; q < r; q++) { let s = 0; for (let y = 0; y < n; y++) s += L[y * r + p] * A[y * r + q]; B[p * r + q] = s; }
+      // Cm = B L^T, stored as r x n in A
+      for (let p = 0; p < r; p++) for (let x = 0; x < n; x++) { let s = 0; for (let q = 0; q < r; q++) s += B[p * r + q] * L[x * r + q]; A[p * n + x] = s; }
+      // out = L Cm (n x n)
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let s = 0; for (let p = 0; p < r; p++) s += L[y * r + p] * A[p * n + x]; out[y * n + x] = s; }
     }
     forward(dose) {
       const e = shift(this.blur(dose), this.n, this.p.dx, this.p.dy), g = this.p.gain;
