@@ -127,18 +127,23 @@ def cmd_case(a):
     kw = dict(family=a.family, seed=a.seed)
     s = tw.Settings.preset(a.mode, a.material, **kw)
     t = load_mask(a.mask) if a.mask else tw.layout(a.family, a.seed)
-    dose, _ = v2.solve(s, t, inst)
+    if a.planner == 'fast':
+        from tli.path import fast_plan
+        dose, _ = fast_plan(s, t, inst)
+    else:
+        dose, _ = v2.solve(s, t, inst)
     inv, drive = v2.portal_files(s, t, dose, inst)
     r = v2.evaluate_pair(inv, drive)
     out = Path(a.out)
-    tag = (Path(a.mask).stem if a.mask else f'{a.family}{a.seed}') + f'_{a.mode}_{a.material.replace("/", "-")}_{a.current:g}pA'
+    tag = ('fast_' if a.planner == 'fast' else '') + (Path(a.mask).stem if a.mask else f'{a.family}{a.seed}') + f'_{a.mode}_{a.material.replace("/", "-")}_{a.current:g}pA'
     v2.save(out / f'{tag}_inverse.json', inv)
     v2.save(out / f'{tag}_digital_twin.json', drive)
     host = tw.Model(s).inverse(t)
     hp = v2.iou(v2.develop(v2.V2Sim(s), host), t)
     hv = v2.iou(v2.develop(v2.V2Sim(s), v2.deliver(host, s, inst)), t)
     print(f'case {tag}')
-    print(f'  ours : inverse IoU {r["inverse_iou"]:.3f}  virtual IoU {r["virtual_iou"]:.3f}  mean {r["mean_iou"]:.3f}')
+    print(f'  ours : inverse IoU {r["inverse_iou"]:.3f}  virtual IoU {r["virtual_iou"]:.3f}  mean {r["mean_iou"]:.3f}'
+          f'  shots {len(drive["recipe"]["commands"])}  est. write time {drive["recipe"]["estimated_us"]:.1f} us')
     print(f'  host : inverse IoU {hp:.3f}  virtual IoU {hv:.3f}  mean {(hp + hv) / 2:.3f}')
     print(f'  wrote {out / (tag + "_inverse.json")} and {out / (tag + "_digital_twin.json")}')
 
@@ -209,6 +214,8 @@ def main():
     c.add_argument('--mask', help='your own target: an image (resized to 80 x 80, white = expose) or an 80 x 80 .npy')
     c.add_argument('--current', type=float, default=10.0, help='beam current in pA (the portal default is 10)')
     c.add_argument('--out', default=str(ROOT / 'submissions'))
+    c.add_argument('--planner', default='nominal', choices=['nominal', 'fast'],
+                   help='fast: fewest shots at the same IoU (tli/path.py)')
     s = sub.add_parser('sweep')
     s.add_argument('--seed0', type=int, default=7000)
     s.add_argument('--n', type=int, default=3)

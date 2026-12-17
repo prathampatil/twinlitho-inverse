@@ -70,3 +70,19 @@ def test_feature_size():
     t[40:46, 50:56] = 1   # a 6 px = 3 nm square
     assert feature_size_nm(t) == 2.0
     assert feature_size_nm(np.zeros((80, 80))) == 0.0
+
+
+def test_fast_write_keeps_iou_and_dose():
+    import numpy as np
+    from tli import v2, path
+    tw = v2.tw
+    s = tw.Settings.preset('STEM', 'HSQ/Si', family='lines', seed=5)
+    t = tw.layout('lines', 5)
+    nominal, _ = v2.solve(s, t)
+    fast, info = path.fast_plan(s, t)
+    sim = v2.V2Sim(s)
+    assert v2.iou(v2.develop(sim, fast), t) >= v2.iou(v2.develop(sim, nominal), t)
+    assert path.write_time(fast, s)[0] <= path.write_time(nominal, s)[0]
+    r = path.ordered_recipe(fast, s)
+    assert sorted((c['row'], c['col']) for c in r['commands']) == sorted(zip(*np.nonzero(fast > 0)))
+    assert np.allclose(r['delivered_dose'], fast)

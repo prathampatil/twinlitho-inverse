@@ -75,6 +75,10 @@ python scripts/train_cnn.py            # physics-loss U-Net, seed 0           (~
 python scripts/run_cnn_benchmark.py    # CNN rows                             (<1 min)
 python scripts/mc_psf.py               # Monte Carlo halo (needs numba)       (~2 min)
 python scripts/make_figures.py
+python scripts/robust_eval.py validate && python scripts/robust_eval.py test       # (~5 min)
+python scripts/closedloop_eval.py validate && python scripts/closedloop_eval.py test  # (~8 min)
+python scripts/select_eval.py validate  # feature-size switch, negative result     (~2 min)
+python scripts/path_eval.py             # fast write planner + beam path            (~5 min)
 python -m pytest -q tests
 ```
 
@@ -198,12 +202,36 @@ Every threshold is worse than always planning robustly, even on a perfect beam. 
 
 The closed loop is never worse than an open-loop planner on any of the 16 layouts. Its weakest cases are the smallest features: dots seed 15001 at 0.44, and rings at 0.61 and 0.76. Those features are near the beam's resolution, so any blur left unmeasured costs them a lot. The cost is two extra exposures per machine or session, which is standard practice in e-beam labs (dose tests).
 
+## Writing faster on the digital twin: fewer shots, shorter path
+
+The host's v2 brief also asks for a better beam path. Its virtual instrument estimates write time as the sum of dwell times plus a 0.1 µs settle per shot. At the default 10 pA one unit of dose is only a 0.075 µs dwell, so **settling, not dose, dominates**. Our nominal plan spends about half its time settling, because it adds faint assist shots outside the target to shape the exposure.
+
+`tli/path.py` attacks both parts:
+
+- **Fewer shots (`fast_plan`).** Start from the nominal plan. Repeatedly switch off the faintest 20 % of shots, re-solve the margin loss on the remaining pixels, snap to whole dwell ticks there, and keep the cut only if the quantized IoU (what the portal scores) stays at least at the nominal plan's and the estimated time falls; otherwise try half as many. A final pass raises the dose cost on the same pixels while IoU holds. About 2 s per layout.
+- **Shorter path (`short_path`, `ordered_recipe`).** The host's time estimate and score do not depend on scan order: every shot pays the same settle. On a real pattern generator, though, a blanked jump across the field needs a full settle, while a step to the next pixel does not. Under that assumption (ours, not the host's), we visit each connected shape in a serpentine and the shapes nearest-first. `ordered_recipe` writes the host's recipe with its commands in that order; dwells and delivered dose are unchanged.
+
+`python scripts/path_eval.py`: 96 unseen layouts (4 presets × 8 shape families × seeds 18000-18002). The fast planner's two settings were fixed on the portal's default case only, before this sweep ran. Mean per layout:
+
+| | Host v2 inverse | Ours, nominal | **Ours, fast write** |
+|---|---|---|---|
+| Portal IoU (after dwell ticks) | 0.603 | 0.979 | **0.980** |
+| Shots | 761 | 1418 | **782** |
+| Estimated write time (host model) | 179 µs | 292 µs | **223 µs** |
+| IoU under random lab errors | 0.53 | **0.83** | 0.82 |
+| Long jumps (> 1 px), serpentine → short path | 73 → 29 | 98 → 59 | 106 → 61 |
+| Blanked travel, serpentine → short path | 400 → 96 nm | 423 → 198 nm | 505 → 181 nm |
+
+- The fast planner is never less accurate or slower than the nominal plan on any of the 96 layouts. It cuts write time by 25 % at the median (up to 58 %), and is faster than the host's own plan on 16 layouts while printing far better. On the portal's default case it goes from 1567 to 519 shots and 316 to 206 µs at IoU 0.968 (`python scripts/external_eval.py case --planner fast`); the host plan takes 202 µs at 0.756.
+- **Cost:** fewer assist shots leave a little less slack for process errors. Mean IoU under random lab errors falls by 0.012, and by more than 0.05 on 11 of 96 layouts (worst 0.15). For a known, well-calibrated tool, use the fast plan; when the process is uncertain, the extra shots are cheap insurance.
+- The short path cuts long jumps by 40-60 % and blanked travel by 50-75 % for every planner. This matters only under our jump-settle assumption; the host's model and the portal score are unaffected by order.
+
 ## Limitations and failures
 
 - The CNN is trained for one nominal process. Like every planner here, it can't fix drift it doesn't know about.
 - Our worst held-out case is a sparse dot array (dots seed 103, IoU 0.81, figure 2, bottom row). Its dots are 1.8 nm across, close to the 1.1 nm core blur, so a few edge pixels are always wrong, and each one costs a lot of IoU on so few pixels.
 - The robust ensemble planner costs about 10× more time and slightly *lowers* validation IoU (0.45 vs 0.46). Averaging over drift blurs the plan instead of hedging it. We report it as a negative result.
-- The v2.0 drive mode is covered only for the default instrument (10 pA, serpentine). We did not optimise dwell order or settle time.
+- Write-time results use the host's settle model; the path ordering uses our own jump-settle assumption, not a measured stage. Beam-current choice, dose-dependent settle and pattern-generator dynamics are not modelled.
 - The Monte Carlo uses bulk Si and a thin-resist approximation. It has no secondary electrons and no resist chemistry.
 
 ## Layout
@@ -217,6 +245,7 @@ tli/v2.py            host v2 engine adapter, dwell-tick refinement, portal JSON
 tli/robust.py        planner over a grid of dose/blur variants
 tli/closedloop.py    two calibration prints, fit drift/gain/blur, then plan
 tli/select.py        feature-size switch between planners (negative result)
+tli/path.py          fewer shots and a shorter beam path for the v2 digital twin
 scripts/             one script per result (see Reproduce)
 results/             benchmark.csv and all intermediate tables/logs
 figures/             figures 1–4

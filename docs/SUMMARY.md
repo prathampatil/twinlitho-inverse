@@ -12,8 +12,9 @@ Electron-beam lithography writes a pattern by depositing dose. Electron scatteri
 1. **Margin loss.** The host baseline drives exposure toward 1.4 × target with squared error. Because development is a threshold, only which side of it each pixel lands on matters. We penalise a pixel only when it is on the wrong side or within a margin m = 0.10 of it (smooth hinge softplus(k·z)/k, k = 24, dose cost 1e-3), solved with bounded L-BFGS-B using the simulator's adjoint. Tuned on validation seeds only.
 2. **One interface for every simulator.** Each engine (host v1, host v2, a shifted process, a PyTorch copy) answers `forward(dose)` and `adjoint(residual)`. The same loss therefore runs everywhere, including inside CNN training and the v2 portal export, where the dose is snapped to the dwell-tick grid so planned and delivered scores match.
 3. **Physics-loss CNN.** A small U-Net trained, with no dose labels, by back-propagating the margin loss through the differentiable simulator. Optionally 20 solver steps refine it.
-4. **Robust planner.** Plans against 9 processes (dose ×0.9/1.0/1.1 × blur ×0.9/1.0/1.3), minimising a soft worst case.
-5. **Closed loop.** Print a fixed calibration pattern twice (dose 1.3 and 2.2; one threshold print cannot separate a dose error from a blur error), fit drift, gain and blur by grid search (~1 s), then plan robustly around the fit.
+4. **Fast writing.** Remove the faintest shots and re-solve, keeping only cuts that hold the portal IoU; order shots shape by shape to shorten blanked jumps.
+5. **Robust planner.** Plans against 9 processes (dose ×0.9/1.0/1.1 × blur ×0.9/1.0/1.3), minimising a soft worst case.
+6. **Closed loop.** Print a fixed calibration pattern twice (dose 1.3 and 2.2; one threshold print cannot separate a dose error from a blur error), fit drift, gain and blur by grid search (~1 s), then plan robustly around the fit.
 
 ## Results
 
@@ -30,6 +31,8 @@ Electron-beam lithography writes a pattern by depositing dose. Electron scatteri
 | *Oracle, true process known* | | | *0.830* | |
 
 **Host v2 portal.** On the portal's default case (SEM PMMA/Si, bowtie seed 2026, 10 pA) the host scores 0.756, we score 0.967, and 0.982 with the robust planner, verified with the portal's own JavaScript. Over an unseen sweep (4 instrument presets × 8 shape families × 3 new seeds) the host scores 0.56 on its own shape families and 0.70 on crosses, L-bends, letters and polygons; we score 0.955 and 0.978.
+
+**Faster writing on the digital twin.** The host's write-time model charges a 0.1 µs settle per shot, more than the dwell for a whole unit of dose, so shots, not dose, set the time. Our fast planner switches off the faintest shots and re-solves on the rest, keeping each cut only if the portal IoU holds. On 96 unseen layouts it cuts shots from 1418 to 782 and estimated write time from 292 to 223 µs (median −25 %), never losing IoU (0.979 → 0.980). The cost is a little robustness (−0.012 IoU under lab errors). A shape-by-shape serpentine order also cuts long blanked jumps by ~40 %, which matters if a real pattern generator settles only after long jumps (our assumption; the host's score ignores order).
 
 **Stress test: is it just gaming the scorer?** We score plans with an independently written FFT simulator under physics the planner never sees: gain ±8 %, beam 25 % blurrier, half-pixel drift, 5 % shot noise, 3 % resist threshold spread, 0.5 nm acid diffusion, an 8 % exponential PSF tail, and all together (176 cases, 16 unseen layouts). We are never worse than the host (the 5 ties are 0 vs 0, 1.5 nm dots under a blurrier beam). Removing the margin lowers every row, most for a dose 8 % low (0.82 → 0.68), so the margin does real work. But the numbers are honest about limits: 0.94 nominal falls to 0.69 with a blurrier beam and 0.65 with all errors combined, and the dose window for IoU ≥ 0.9 is only about ±5 %.
 
@@ -54,7 +57,6 @@ Electron-beam lithography writes a pattern by depositing dose. Electron scatteri
 - Averaging the loss over plausible drifts (a robust ensemble) lowers validation IoU (0.45 vs 0.46) at 10× the cost: it blurs the plan instead of hedging it.
 - Switching to the nominal planner for small features, to recover the robust planner's occasional loss on tiny dots, does not help: on 32 fresh validation layouts every feature-size threshold scored below always planning robustly (perfect beam 0.922, lab errors 0.740), and features under 2.5 nm also do better robust (0.59 vs 0.51 under lab errors).
 - The worst held-out layout is a sparse array of 1.8 nm dots (IoU 0.81), close to the 1.1 nm core blur.
-- Not attempted: beam-path optimisation (dwell order, settle time) for the v2 digital twin.
 
 ## Reproducibility
 
