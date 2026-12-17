@@ -1,7 +1,7 @@
 # twinlitho-inverse
 
 > ### 🔬 [Visit the project website: prathampatil.github.io/twinlitho-inverse](https://prathampatil.github.io/twinlitho-inverse/)
-> Draw, type or upload your own nanopattern and compare the host's dose plan with ours, computed live in your browser. Watch the 2-minute explainer video, and see every result at a glance. **Start there**; this README is the technical reference.
+> Draw, type or upload your own nanopattern and compare the host's dose plan with ours, computed live in your browser. Watch the 2-minute explainer video (also [on YouTube](https://youtu.be/mLCwednaLNg)), and see every result at a glance. **Start there**; this README is the technical reference.
 
 **Threshold-aware inverse dose design for electron-beam lithography.** This is a submission to the MIC Hackathon 3 challenge *3.21 TwinLitho: machine learning for forward, inverse and digital twin-driven electron-beam lithography in SEM and STEM* (host: Kenan Elibol, MPI-FKF).
 
@@ -18,6 +18,19 @@ Host baseline (grey) against our margin solver (blue) on all 13 shape families a
 ![Host vs ours on all 13 shape families, with dose maps](figures/before_after_all.png)
 
 One unseen layout per family on the portal's SEM PMMA/Si process at 10 pA: the target, each planner's delivered dose and what it prints (`python scripts/before_after_all.py`). Our doses add assist exposure around features and push extra dose into corners and line ends, where the host's plan under-prints.
+
+## All four beam and resist processes
+
+The planner works on every process the host defines: SEM or STEM beam, PMMA/Si or HSQ/Si resist. It only needs the process's forward model, so nothing is retuned per process. Pooled over the three unseen-layout portal sweeps (`external_sweep.csv`, `path_eval.csv`, `new_shapes_eval.csv`; 21 shape families × seeds, 63 layouts per process), scored as the portal does (IoU after dwell-tick rounding):
+
+| Process | Host v2 inverse | Ours | Ours, worst layout | Layouts where ours < host |
+|---|---|---|---|---|
+| SEM, PMMA/Si | 0.44 | **0.93** | 0.27 (1.5 nm dots, below the beam's resolution) | 0 of 63 |
+| SEM, HSQ/Si | 0.52 | **0.96** | 0.83 | 0 of 63 |
+| STEM, PMMA/Si | 0.71 | **1.00** | 0.99 | 0 of 63 |
+| STEM, HSQ/Si | 0.84 | **1.00** | 1.00 | 0 of 63 |
+
+`python scripts/per_process.py` prints this table. The fast-write planner was checked on the same four processes (`path_eval.csv`, `new_shapes_eval.csv`). The host's v1 benchmark, the stress test, the robust and closed-loop sealed tests and the power-law test use SEM PMMA/Si only, the hardest of the four. The website's playground runs all four.
 
 ## Results (host protocol, mean over layouts)
 
