@@ -52,6 +52,7 @@ Electron-beam lithography writes a pattern by depositing dose. Electron scatteri
 ## Negative results and failure cases
 
 - Averaging the loss over plausible drifts (a robust ensemble) lowers validation IoU (0.45 vs 0.46) at 10× the cost: it blurs the plan instead of hedging it.
+- Switching to the nominal planner for small features, to recover the robust planner's occasional loss on tiny dots, does not help: on 32 fresh validation layouts every feature-size threshold scored below always planning robustly (perfect beam 0.922, lab errors 0.740), and features under 2.5 nm also do better robust (0.59 vs 0.51 under lab errors).
 - The worst held-out layout is a sparse array of 1.8 nm dots (IoU 0.81), close to the 1.1 nm core blur.
 - Not attempted: beam-path optimisation (dwell order, settle time) for the v2 digital twin.
 

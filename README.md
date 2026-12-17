@@ -169,6 +169,20 @@ Caveats:
 - On 3 of the 16 layouts it is slightly worse or equal under lab errors. The largest loss is the L-bend seed 13001, 0.91 to 0.84.
 - Absolute IoU under realistic errors is still only about 0.7. Measuring the real blur and dose remains the biggest win.
 
+### Switching planners by feature size does not help (negative result)
+
+On a perfect beam the robust plan lost accuracy on one dot array (IoU 1.00 to 0.94), so we tried planning robustly only when the pattern's smallest feature is wide enough (`tli/select.py`; feature width = 2 × the largest inscribed radius of each shape). `scripts/select_eval.py validate` scored both planners on 32 fresh validation layouts (seeds 16000-16003, lab-error RNG seed 5) and applied a rule fixed in advance: pick the threshold with the best mean of perfect-beam IoU and mean IoU under lab errors.
+
+| Robust when smallest feature >= | Robust on | Perfect beam | Lab errors, mean | Lab errors, worst |
+|---|---|---|---|---|
+| 0 nm (always robust) | 32/32 | **0.922** | **0.740** | **0.590** |
+| 2.0 nm | 25/32 | 0.911 | 0.729 | 0.584 |
+| 3.0 nm | 18/32 | 0.916 | 0.698 | 0.524 |
+| 4.0 nm | 8/32 | 0.913 | 0.673 | 0.466 |
+| never (always nominal) | 0/32 | 0.911 | 0.665 | 0.450 |
+
+Every threshold is worse than always planning robustly, even on a perfect beam. On features under 2.5 nm the robust plan still wins on average (perfect beam 0.87 vs 0.84, lab errors 0.59 vs 0.51). The losses are scattered across sizes (a 1.4 nm dot array 0.83 to 0.72, a 2.8 nm one 0.97 to 0.92), so feature size does not predict them. The rule froze "always robust" (`results/select_choice.json`), which is the existing robust planner, so we did not spend the sealed test layouts (17000+) on it.
+
 ## Closing the loop: measure the machine, then plan
 
 `tli/closedloop.py` does what a lab would do. It prints a fixed calibration pattern (lines of three widths and a row of dots) twice, at dose 1.3 and dose 2.2, on the real machine. Two doses are needed because one threshold print cannot tell a dose error from a blur error. It then fits the model's whole-pixel drift, gain and beam blur to both prints (a grid search, about 1 s), and plans with the robust planner around the fitted values. That covers what the fit cannot see: sub-pixel drift, diffusion, noise and fit error.
@@ -199,6 +213,10 @@ tli/solver.py        margin loss + L-BFGS-B inverse solver
 tli/cnn.py           PyTorch forward model, U-Net, physics-loss training
 tli/shift.py         robust ensemble, calibration pattern + fit
 tli/bench.py         host protocol: splits, processes, scoring, CSV
+tli/v2.py            host v2 engine adapter, dwell-tick refinement, portal JSON
+tli/robust.py        planner over a grid of dose/blur variants
+tli/closedloop.py    two calibration prints, fit drift/gain/blur, then plan
+tli/select.py        feature-size switch between planners (negative result)
 scripts/             one script per result (see Reproduce)
 results/             benchmark.csv and all intermediate tables/logs
 figures/             figures 1–4

@@ -60,3 +60,13 @@ def test_v2_adjoint_and_portal_pair():
     dose, _ = v2.solve(s, t)
     r = v2.evaluate_pair(*v2.portal_files(s, t, dose))
     assert r['inverse_iou'] == r['virtual_iou'] > 0.9
+
+
+def test_feature_size():
+    import numpy as np
+    from tli.select import feature_size_nm
+    t = np.zeros((80, 80))
+    t[10:70, 20:24] = 1   # a 4 px = 2 nm wide line
+    t[40:46, 50:56] = 1   # a 6 px = 3 nm square
+    assert feature_size_nm(t) == 2.0
+    assert feature_size_nm(np.zeros((80, 80))) == 0.0
