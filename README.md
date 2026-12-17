@@ -60,6 +60,8 @@ We used our own validated single-scattering Monte Carlo electron simulator (`thi
 
 So the benchmark's 13 nm, 18 % halo is not substrate backscatter. At these scales, substrate backscatter is an almost uniform background whose level depends on pattern density over micrometres. It acts like a gain change of up to roughly 1 + 0.49 × (local density). That is the same kind of shift as the host's gain of 0.87, and it is another reason a calibration print, rather than a fixed model, is needed in practice. The MC has no fast secondary electrons, so it cannot validate a nm-scale halo from those. We only rule out substrate backscatter as its source.
 
+**Secondary electrons (added 17 Dec).** The Monte Carlo now also counts secondary electrons (SE) that escape the Si surface (Lin & Joy 2005 model, calibrated for Si within ~15 % at 5-30 keV; `scripts/mc_se.py`, `results/mc_se.csv`). These enter the resist from below. At 30 keV the SE yield is δ = 0.057 per primary: about 0.039 made by the beam on its way in (SE1, within ~3 nm of the beam, so part of the core) and 0.018 made by backscattered electrons on their way out (SE2, following the micrometre-wide halo). With a mean SE energy of 2-10 eV and a 30-100 nm PMMA film, SE1 adds 0.07-1.2 % and SE2 0.03-0.6 % to the primary beam's energy deposit, against 49 % from backscattered electrons. The backscatter results are unchanged (η = 0.163). So substrate SE change nothing at the benchmark's scale: they neither explain the 13 nm, 18 % halo nor change the gain-like backscatter background. Two caveats: SE energy is not tracked by the model, so the 2-10 eV bracket is our assumption; and SE made inside the resist itself, which Manfrinato et al. (2014) tie to the nanometre-scale PSF, are still not modelled.
+
 ![MC halo](figures/fig4_mc_halo.png)
 
 ## Reproduce
@@ -74,6 +76,7 @@ python scripts/process_shift.py        # robust / calibrated / oracle         (~
 python scripts/train_cnn.py            # physics-loss U-Net, seed 0           (~11 min)
 python scripts/run_cnn_benchmark.py    # CNN rows                             (<1 min)
 python scripts/mc_psf.py               # Monte Carlo halo (needs numba)       (~2 min)
+python scripts/mc_se.py                # substrate secondary electrons        (<1 min)
 python scripts/make_figures.py
 python scripts/robust_eval.py validate && python scripts/robust_eval.py test       # (~5 min)
 python scripts/closedloop_eval.py validate && python scripts/closedloop_eval.py test  # (~8 min)

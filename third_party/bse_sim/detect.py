@@ -35,6 +35,14 @@ class Detectability:
     best_window: tuple      # (lo, hi) keV of the best energy filter
     n_min_filtered: float   # electrons per pixel with that filter
     significance: float     # delta_eta / delta_err
+    se_bg: float = np.nan        # SE yield of the background
+    se_delta: float = np.nan     # SE yield change over the feature
+    se_delta_err: float = np.nan
+    n_min_se: float = np.inf     # electrons per pixel for CNR = 5 with an ideal SE detector
+
+    @property
+    def se_contrast(self):
+        return self.se_delta / self.se_bg
 
     @property
     def contrast(self):
@@ -59,8 +67,9 @@ def evaluate(background, feature, E0, n=20000, x=0.0, seed=7, min_sigma=3.0,
     `windows`: list of (lo, hi) BSE energy windows in units of E0 to try as
     energy filters. By default, high-pass and low-pass cuts in steps of 0.1 E0.
     """
-    bg = simulate(background, E0, n=n, x=x, seed=seed, **kw).exit_E
-    fe = simulate(feature, E0, n=n, x=x, seed=seed, **kw).exit_E
+    rb = simulate(background, E0, n=n, x=x, seed=seed, **kw)
+    rf = simulate(feature, E0, n=n, x=x, seed=seed, **kw)
+    bg, fe = rb.exit_E, rf.exit_E
     if windows is None:
         f = np.round(np.arange(0.0, 1.0, 0.1), 2)
         windows = [(lo, 1.0) for lo in f] + [(0.0, hi) for hi in f[1:]]
@@ -89,4 +98,12 @@ def evaluate(background, feature, E0, n=20000, x=0.0, seed=7, min_sigma=3.0,
             best, n_best = (float(lo * E0), float(hi * E0)), nm
     if best == (0.05 / E0, 1.0):
         best = (0.05, E0)
-    return Detectability(E0, eta_bg, delta, err, n_min, best, n_best, sig)
+    # secondary electrons, paired the same way; Poisson counting of SE assumed
+    dse = rf.se - rb.se
+    se_bg = float(rb.se.mean())
+    se_delta = float(dse.mean())
+    se_err = float(dse.std(ddof=1) / np.sqrt(n)) if dse.any() else 0.0
+    se_sig = abs(se_delta) / se_err if se_err > 0 else (np.inf if se_delta else 0.0)
+    n_min_se = _rose(se_bg, abs(se_delta)) if se_sig >= min_sigma else np.inf
+    return Detectability(E0, eta_bg, delta, err, n_min, best, n_best, sig,
+                         se_bg, se_delta, se_err, n_min_se)

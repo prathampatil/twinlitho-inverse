@@ -66,6 +66,34 @@ ALPHA_SCALE = {'Al': 1.332, 'Si': 1.358, 'Ti': 1.86, 'Cu': 1.983, 'Ge': 1.945, '
                'Ta': 4.449, 'W': 4.254, 'Pt': 4.683, 'Au': 4.653}
 
 
+# Secondary-electron model (after Lin & Joy, Surf. Interface Anal. 37, 895 (2005),
+# doi:10.1002/sia.2107, Table 1): each eV deposited makes 1/epsilon SE, and an SE made
+# at depth z escapes with probability 0.5 * exp(-z / lambda).
+# (epsilon in eV, lambda in nm). lambda is from that table; epsilon is refitted with
+# this simulator so the yield at 20 keV matches the table (scripts/calibrate_se.py).
+SE_PARAMS = {
+    "C": (40.8, 2.5), "Al": (16.7, 1.7), "Si": (57.4, 2.7), "Ti": (9.7, 0.5),
+    "Cu": (15.6, 0.6), "Mo": (27.7, 1.0), "W": (7.1, 0.2), "Au": (15.1, 0.5),
+}
+# Compounds and elements with no fitted values. NOT calibrated against data:
+# insulators have longer SE escape depths than metals; SiO2 is set to a typical value.
+SE_PARAMS_MATERIAL = {
+    "SiO2": (60.0, 5.0), "Si3N4": (70.0, 4.0), "Ge": (60.0, 1.0), "Ta": (25.0, 0.3),
+    "Pt": (35.0, 0.5),
+}
+SE_CALIBRATED = set(SE_PARAMS)
+
+
+def se_params(material):
+    """(epsilon eV, lambda nm) for a material; compounds use SE_PARAMS_MATERIAL."""
+    m = get(material)
+    if m.name in SE_PARAMS_MATERIAL:
+        return SE_PARAMS_MATERIAL[m.name]
+    if len(m.composition) == 1 and m.composition[0][0] in SE_PARAMS:
+        return SE_PARAMS[m.composition[0][0]]
+    return (50.0, 1.0)
+
+
 def get(name):
     if isinstance(name, Material):
         return name
@@ -88,15 +116,19 @@ def pack(materials, alpha_scale=None):
     rho = np.zeros(n)
     M = np.zeros(n)  # formula mass, g/mol
     ascale = np.ones((n, MAX_ELEMENTS))
+    se_eps = np.zeros(n)
+    se_lam = np.zeros(n)
     for i, m in enumerate(materials):
         m = get(m)
         if len(m.composition) > MAX_ELEMENTS:
             raise ValueError(f"{m.name}: at most {MAX_ELEMENTS} elements supported")
         nel[i] = len(m.composition)
+        se_eps[i], se_lam[i] = se_params(m)
         rho[i] = m.density
         for k, (sym, cnt) in enumerate(m.composition):
             z, a = ELEMENTS[sym]
             Z[i, k], A[i, k], count[i, k] = z, a, cnt
             ascale[i, k] = alpha_scale.get(sym, 1.0) if alpha_scale is not None else ALPHA_SCALE.get(sym, 1.0)
             M[i] += cnt * a
-    return dict(nel=nel, Z=Z, A=A, count=count, rho=rho, M=M, ascale=ascale)
+    return dict(nel=nel, Z=Z, A=A, count=count, rho=rho, M=M, ascale=ascale,
+                se_eps=se_eps, se_lam=se_lam)
