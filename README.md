@@ -1,5 +1,8 @@
 # twinlitho-inverse
 
+> ### 🔬 [Visit the project website: prathampatil.github.io/twinlitho-inverse](https://prathampatil.github.io/twinlitho-inverse/)
+> Draw, type or upload your own nanopattern and compare the host's dose plan with ours, computed live in your browser. Watch the 2-minute explainer video, and see every result at a glance. **Start there**; this README is the technical reference.
+
 **Threshold-aware inverse dose design for electron-beam lithography.** This is a submission to the MIC Hackathon 3 challenge *3.21 TwinLitho: machine learning for forward, inverse and digital twin-driven electron-beam lithography in SEM and STEM* (host: Kenan Elibol, MPI-FKF).
 
 The task: given a binary target nanopattern (80 × 80 px, 0.5 nm/px), return a bounded dose map (0 to 4, threshold units) that prints the target after blur and threshold development. Scoring is mean IoU on three host splits: held-out layouts, unseen bowties, and a shifted process.

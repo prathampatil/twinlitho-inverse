@@ -4,10 +4,11 @@ MIC Hackathon 3 · Challenge 3.21 TwinLitho · host: K. Elibol, MPI-FKF
 
 **Prathamesh Patil** · Team Single Electron · TU Wien
 
+**Website, live demo and video: [prathampatil.github.io/twinlitho-inverse](https://prathampatil.github.io/twinlitho-inverse/)**  
 Code: [github.com/prathampatil/twinlitho-inverse](https://github.com/prathampatil/twinlitho-inverse)  
 Monte Carlo: [github.com/prathampatil/buried-bse](https://github.com/prathampatil/buried-bse)
 
-Electron-beam lithography writes a pattern by depositing dose; electron scattering blurs it, and the resist develops wherever exposure crosses a threshold. The inverse problem is to find a bounded dose map that prints a given target. TwinLitho \[1\] scores this on 80 × 80 targets (0.5 nm pixels, 1–4 nm features) by IoU, on held-out layouts, never-seen bowties, a shifted process the planner isn't told about, and (in v2) an evaluation portal that also rounds the dose to whole dwell ticks. We replace the host's squared-error objective with a **threshold-aware margin loss**, reuse it in a solver, a label-free CNN, a fast-writing planner and a process-robust planner, and close the loop with two calibration prints.
+Electron-beam lithography writes a pattern by depositing dose; electron scattering blurs it, and the resist develops wherever exposure crosses a threshold. The inverse problem is to find a bounded dose map that prints a given target. TwinLitho \[1\] scores this on 80 × 80 targets (0.5 nm pixels, 1–4 nm features) by IoU, on held-out layouts, never-seen bowties, a shifted process the planner isn't told about, and (in v2) an evaluation portal that also rounds the dose to whole dwell ticks. We replace the host's squared-error objective with a **threshold-aware margin loss**, reuse it in a solver, a label-free CNN, a fast-writing planner and a process-robust planner, and close the loop with two calibration prints. **On the project website ([prathampatil.github.io/twinlitho-inverse](https://prathampatil.github.io/twinlitho-inverse/)) you can draw or upload your own pattern and compare both planners live in the browser, and watch the 2-minute video.**
 - **0.32 → 0.93**: Held-out mean IoU, host physics baseline vs. margin solver (host v1)
 - **0.756 → 0.982**: Portal default case (SEM PMMA/Si, bowtie 2026, 10 pA), host vs. robust planner
 - **0.45 → 0.83**: Sealed test, lab errors + unknown drift: open loop vs. calibrate + robust

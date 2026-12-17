@@ -57,12 +57,12 @@ figcaption b { color:var(--ink); }
   <h1>Threshold-aware inverse dose design for electron-beam lithography</h1>
   <div class="meta">
     <div><b>Prathamesh Patil</b> · Team Single Electron · TU Wien</div>
-    <div class="links">Code: <a href="https://github.com/prathampatil/twinlitho-inverse">github.com/prathampatil/twinlitho-inverse</a><br>Monte Carlo: <a href="https://github.com/prathampatil/buried-bse">github.com/prathampatil/buried-bse</a></div>
+    <div class="links"><b>Website, live demo &amp; video: <a href="https://prathampatil.github.io/twinlitho-inverse/">prathampatil.github.io/twinlitho-inverse</a></b><br>Code: <a href="https://github.com/prathampatil/twinlitho-inverse">github.com/prathampatil/twinlitho-inverse</a><br>Monte Carlo: <a href="https://github.com/prathampatil/buried-bse">github.com/prathampatil/buried-bse</a></div>
   </div>
 </header>
 
 <div class="abstract">
-Electron-beam lithography writes a pattern by depositing dose; electron scattering blurs it, and the resist develops wherever exposure crosses a threshold. The inverse problem is to find a bounded dose map that prints a given target. TwinLitho [1] scores this on 80&nbsp;×&nbsp;80 targets (0.5&nbsp;nm pixels, 1–4&nbsp;nm features) by IoU, on held-out layouts, never-seen bowties, a shifted process the planner isn't told about, and (in v2) an evaluation portal that also rounds the dose to whole dwell ticks. We replace the host's squared-error objective with a <b>threshold-aware margin loss</b>, reuse it in a solver, a label-free CNN, a fast-writing planner and a process-robust planner, and close the loop with two calibration prints.
+Electron-beam lithography writes a pattern by depositing dose; electron scattering blurs it, and the resist develops wherever exposure crosses a threshold. The inverse problem is to find a bounded dose map that prints a given target. TwinLitho [1] scores this on 80&nbsp;×&nbsp;80 targets (0.5&nbsp;nm pixels, 1–4&nbsp;nm features) by IoU, on held-out layouts, never-seen bowties, a shifted process the planner isn't told about, and (in v2) an evaluation portal that also rounds the dose to whole dwell ticks. We replace the host's squared-error objective with a <b>threshold-aware margin loss</b>, reuse it in a solver, a label-free CNN, a fast-writing planner and a process-robust planner, and close the loop with two calibration prints. <b>On the project website (<a href="https://prathampatil.github.io/twinlitho-inverse/">prathampatil.github.io/twinlitho-inverse</a>) you can draw or upload your own pattern and compare both planners live in the browser, and watch the 2-minute video.</b>
 </div>
 
 <div class="kpis">
