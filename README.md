@@ -6,6 +6,12 @@ The task: given a binary target nanopattern (80 × 80 px, 0.5 nm/px), return a b
 
 ![Benchmark](figures/fig1_benchmark.png)
 
+## Everything at a glance
+
+![Host vs ours on every shape family and every test](figures/compare_all.png)
+
+Host baseline (grey) against our margin solver (blue) on all 13 shape families and every test in this README; orange marks ours with robust planning or a calibration print. Drawn from the result CSVs by `python scripts/compare_all.py`. On 17 Dec every scoring script was rerun from a clean copy and reproduced every IoU in `results/` exactly (timings aside).
+
 ## Results (host protocol, mean over layouts)
 
 | Method | Held-out layouts (12) | Unseen bowties (8) | Process shift (12) | Time per layout |
