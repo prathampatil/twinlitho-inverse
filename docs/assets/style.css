@@ -143,13 +143,13 @@ section + section { border-top: 1px solid var(--line); }
 .player.missing .soon { display: grid; }
 .player.missing video { visibility: hidden; }
 .soon b { display: block; font: 600 28px var(--display); margin-bottom: 6px; }
-.timeline { display: flex; gap: 6px; margin-top: 18px; }
-.timeline button { flex: var(--w) 1 0; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: inherit; color: var(--ink); }
+.timeline { display: flex; align-items: flex-start; gap: 6px; margin-top: 18px; }
+.timeline button { flex: var(--w) 1 0; min-width: 86px; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: inherit; color: var(--ink); }
 .timeline button i { display: block; height: 6px; border-radius: 3px; background: #ffffff14; position: relative; overflow: hidden; }
 .timeline button i::after { content: ""; position: absolute; inset: 0; width: var(--p, 0%); background: var(--beam); box-shadow: 0 0 8px var(--beam); }
 .timeline button:hover i { background: #ffffff26; }
 .timeline time { display: block; font: 500 12px/1 var(--mono); color: var(--amber); margin: 12px 0 5px; }
-.timeline span { display: block; font-size: 14px; line-height: 1.3; padding-right: 8px; color: var(--muted); }
+.timeline span { display: block; font-size: 13px; line-height: 1.3; padding-right: 8px; color: var(--muted); }
 .timeline button:hover span { color: var(--ink); }
 .video-meta { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 20px; font-size: 14px; color: var(--muted); }
 
