@@ -52,6 +52,8 @@ Electron-beam lithography writes a pattern by depositing dose. Electron scatteri
 
 **Monte Carlo physics check.** Our own electron Monte Carlo (buried-bse) at 30 keV in bulk Si gives backscatter yield η = 0.163 (energy-weighted 0.49), spread over σ ≈ 2.5 µm, with only 0.07 % of it inside 20 nm. So the benchmark's 13 nm, 18 % halo is not substrate backscatter. Real backscatter acts as a pattern-density-dependent gain change of up to ~1 + 0.49 × local density: the same kind of error as the benchmark's process shift, and one more reason to calibrate.
 
+**Literature check (via Valency).** Each method has a precedent in optical inverse lithography: resist-image costs (Yu & Yu, Opt. Express 2010), label-free physics-trained networks (Chen et al., Opt. Express 2022), process-robust ILT (Shen et al., Opt. Express 2011), shot-count reduction (Wu et al., Opt. Express 2015). Our contribution is the e-beam benchmark application and its sealed tests. Measured e-beam PSFs follow a power law, not a double Gaussian (Hougs et al., Nanotechnology 2026), so we added a power-law-tail stress test: with 15 % of the energy in the tail, nominal IoU falls 0.95 → 0.92 and the robust plan holds 0.94. Write order affects charging (Mun et al. 2004), so we do not recommend our short beam path. Details and links: `docs/RELATED_WORK.md`.
+
 ## Negative results and failure cases
 
 - Averaging the loss over plausible drifts (a robust ensemble) lowers validation IoU (0.45 vs 0.46) at 10× the cost: it blurs the plan instead of hedging it.

@@ -79,6 +79,8 @@ python scripts/robust_eval.py validate && python scripts/robust_eval.py test    
 python scripts/closedloop_eval.py validate && python scripts/closedloop_eval.py test  # (~8 min)
 python scripts/select_eval.py validate  # feature-size switch, negative result     (~2 min)
 python scripts/path_eval.py             # fast write planner + beam path            (~5 min)
+python scripts/new_shapes_eval.py       # five new shape families                   (~4 min)
+python scripts/powerlaw_tail.py         # power-law PSF tail stress test            (~2 min)
 python -m pytest -q tests
 ```
 
@@ -227,7 +229,11 @@ The host's v2 brief also asks for a better beam path. Its virtual instrument est
 - **What it does and does not change.** It never touches the instrument: beam current (10 pA), dwell tick (0.01 µs), dwell limits and settle (0.1 µs per shot) are the host's defaults. Total dwell, i.e. total dose, stays within 5 % of the nominal plan at the median; the time saved is settle on removed shots. Each remaining shot dwells longer (0.11 → 0.23 µs on average), and many sit at or near the benchmark's dose cap of 4 (0.30 µs at 10 pA): the plan concentrates dose into fewer, hotter shots (`figures/fast_write.png`). The cap is respected and the instrument clips no shot, but a real resist could respond differently to such concentrated shots (heating, charging, dose-rate effects) than the linear benchmark model assumes. We have not tested that.
 - **Second check, five more shape families** (`python scripts/new_shapes_eval.py`): spirals, combs, stars, checkerboards and wires with isolated dots, 60 layouts, generated after the planner was fixed. Portal IoU 0.975 → 0.976, never lower on any layout; write time 239 → 176 µs (median −27 %); total dwell 128 → 121 µs; IoU under lab errors 0.845 → 0.837. The one large robustness loss is a checkerboard on STEM HSQ (−0.24), where corner-touching squares depend on the faint shots between them.
 - The fast planner is an option, not the default: the main results and the submitted portal files use the nominal and robust plans.
-- The short path cuts long jumps by 40-60 % and blanked travel by 50-75 % for every planner. This matters only under our jump-settle assumption; the host's model and the portal score are unaffected by order.
+- The short path cuts long jumps by 40-60 % and blanked travel by 50-75 % for every planner. This matters only under our jump-settle assumption; the host's model and the portal score are unaffected by order. Writing neighbouring pixels back to back can also worsen charging on insulating substrates, where randomised write orders are used to reduce it (Mun et al. 2004, see `docs/RELATED_WORK.md`). So the short path is an analysis, not a recommendation.
+
+## Related work and a literature check
+
+`docs/RELATED_WORK.md` checks each claim here against published work, found through the Valency research corpus. In short: a threshold-aware cost, label-free physics-trained networks, robust planning over process variations and shot-count reduction all have precedents in optical inverse lithography (e.g. Yu & Yu 2010; Chen et al. 2022; Shen et al. 2011; Wu et al. 2015). Our contribution is applying them to this benchmark and testing them honestly. The check changed two things: measured e-beam PSFs follow a power law far better than a double Gaussian (Hougs et al. 2026), so we added a power-law-tail stress test (`scripts/powerlaw_tail.py`: nominal 0.95 → 0.92 at a 15 % tail, robust 0.94); and write order affects charging (Mun et al. 2004), so the short beam path is not recommended.
 
 ## Limitations and failures
 
