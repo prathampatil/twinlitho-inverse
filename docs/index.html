@@ -251,6 +251,17 @@
       <span><a href="https://github.com/prathampatil/twinlitho-inverse/blob/main/results/benchmark.csv">Per-layout CSV</a></span>
     </div>
 
+    <h3 style="margin-top:32px">All four beam and resist processes</h3>
+    <p class="intro">The same planner, unchanged, on every process the host defines. 63 unseen layouts per process (21 shape families), scored as the portal does.</p>
+    <table class="mini">
+      <tr><th>Process</th><th>Host</th><th>Ours</th><th>Ours, worst layout</th></tr>
+      <tr><td>SEM · PMMA/Si</td><td class="h">0.44</td><td class="o">0.93</td><td>0.27 (sub-resolution dots)</td></tr>
+      <tr><td>SEM · HSQ/Si</td><td class="h">0.52</td><td class="o">0.96</td><td>0.83</td></tr>
+      <tr><td>STEM · PMMA/Si</td><td class="h">0.71</td><td class="o">1.00</td><td>0.99</td></tr>
+      <tr><td>STEM · HSQ/Si</td><td class="h">0.84</td><td class="o">1.00</td><td>1.00</td></tr>
+    </table>
+    <p class="small">Ours is never below the host on any of the 252 layouts. Stress, robust and closed-loop tests use SEM PMMA/Si, the hardest process. Pick any process in the <a href="#try">playground</a>.</p>
+
     <figure class="figcard">
       <img src="assets/fig/before_after_all.png" alt="For each of 13 shape families: the target, the host's dose and print, and our dose and print" loading="lazy">
       <figcaption><b>Thirteen shape families</b>, five of which the host never generates. Our plans add assist dose around features and push extra dose into corners and line ends, where the host's plan under-prints.</figcaption>
