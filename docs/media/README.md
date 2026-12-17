@@ -1,8 +1,8 @@
 # Videos
 
-`twinlitho-demo.mp4` is the website's demo video (1:57, 1080p, narrated, with an original background score).
+`twinlitho-demo.mp4` is the website's demo video (2:21, 1080p, narrated, with an original background score).
 Every frame is drawn from the TwinLitho simulator's own dose, exposure and print maps; nothing is hand-animated.
-`twinlitho-demo.vtt` is an optional English captions track (cue times estimated from the narration's pauses).
+`twinlitho-demo.vtt` is an optional English captions track (cue times estimated from the narration clips).
 
 `twinlitho-explainer.mp4` is the two-minute hackathon walkthrough (1:59), linked under the player.
 

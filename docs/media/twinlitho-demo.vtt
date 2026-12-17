@@ -1,109 +1,105 @@
 WEBVTT
 
 1
-00:00:00.600 --> 00:00:06.010
+00:00:00.500 --> 00:00:06.778
 This is an electron beam, writing a pattern into a thin film called resist.
 
 2
-00:00:06.060 --> 00:00:12.250
+00:00:06.828 --> 00:00:14.010
 Its lines are just a few nanometres wide, ten thousand times thinner than a human hair.
 
 3
-00:00:13.320 --> 00:00:16.574
+00:00:15.260 --> 00:00:18.890
 But electrons don't stay where you put them.
 
 4
-00:00:16.624 --> 00:00:22.768
+00:00:18.940 --> 00:00:25.790
 They scatter, so every spot spreads into a sharp core and a wide, faint halo.
 
 5
-00:00:22.818 --> 00:00:26.898
+00:00:25.840 --> 00:00:30.390
 Features that sit close together add up each other's halos.
 
 6
-00:00:26.948 --> 00:00:28.550
+00:00:30.440 --> 00:00:32.230
 That's the proximity effect.
 
 7
-00:00:29.320 --> 00:00:33.444
+00:00:33.480 --> 00:00:38.643
 Then the film is developed, and the rule is simple.
 
 8
-00:00:33.494 --> 00:00:37.200
+00:00:38.693 --> 00:00:43.335
 Wherever the exposure crosses a threshold, the resist dissolves.
 
 9
-00:00:37.250 --> 00:00:38.870
+00:00:43.385 --> 00:00:45.420
 Everywhere else, it stays.
 
 10
-00:00:39.400 --> 00:00:41.874
+00:00:46.670 --> 00:00:49.564
 So what dose should you write?
 
 11
-00:00:41.924 --> 00:00:46.501
+00:00:49.614 --> 00:00:54.961
 The standard approach aims every pixel at the same exposure level.
 
 12
-00:00:46.551 --> 00:00:49.025
+00:00:55.011 --> 00:00:57.905
 On fine patterns, it falls short.
 
 13
-00:00:49.075 --> 00:00:52.390
+00:00:57.955 --> 00:01:01.830
 Small dots vanish, and sharp tips round off.
 
 14
-00:00:52.960 --> 00:00:52.938
-Our idea:
+00:01:03.080 --> 00:01:07.350
+Our idea: the threshold is the only thing that matters.
 
 15
-00:00:52.988 --> 00:00:53.048
-the threshold is the only thing that matters.
+00:01:07.400 --> 00:01:10.373
+A pixel either prints, or it doesn't.
 
 16
-00:00:53.098 --> 00:00:53.144
-A pixel either prints or it doesn't.
-
-17
-00:00:53.194 --> 00:00:53.530
+00:01:10.423 --> 00:01:22.469
 So we only correct the pixels on the wrong side of the line, with a small safety margin, and let an optimiser solve for the whole dose map.
 
-18
-00:00:53.580 --> 00:00:58.136
+17
+00:01:22.519 --> 00:01:24.197
 The details come back.
 
-19
-00:00:58.186 --> 00:01:17.710
+18
+00:01:24.247 --> 00:01:31.540
 On patterns it had never seen, the match with the design rises from thirty-two to ninety-three percent.
 
-20
-00:01:18.400 --> 00:01:20.107
+19
+00:01:32.790 --> 00:01:34.891
 A real machine also drifts.
 
-21
-00:01:20.157 --> 00:01:25.730
+20
+00:01:34.941 --> 00:01:41.773
 The beam lands a little off, and a little stronger or blurrier than the model expects.
 
-22
-00:01:25.780 --> 00:01:35.570
+21
+00:01:41.823 --> 00:01:53.818
 So first, we print a small test pattern at two doses, measure the drift, the strength and the blur, and plan for the machine as it really is.
 
-23
-00:01:35.620 --> 00:01:40.990
+22
+00:01:53.868 --> 00:02:00.270
 On machines it had never met, that lifts the match from forty-five to eighty-three percent.
 
-24
-00:01:42.280 --> 00:01:42.482
+23
+00:02:01.520 --> 00:02:01.848
 TwinLitho.
 
-25
-00:01:42.532 --> 00:01:46.265
+24
+00:02:01.898 --> 00:02:07.515
 A digital twin of the beam, and a dose plan that prints what you designed.
 
-26
-00:01:46.315 --> 00:01:48.030
+25
+00:02:07.565 --> 00:02:10.160
 Try your own shape on this page.
 
-27
-00:01:48.080 --> 00:01:54.020
+26
+00:02:10.810 --> 00:02:17.880
 By Prathamesh Patil, Team Single Electron, TU Wien.
