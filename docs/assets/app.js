@@ -51,14 +51,25 @@
   }
 
   // ---------------------------------------------------------------- planner
-  let worker = null;
-  try { worker = new Worker('assets/worker.js'); } catch (e) { worker = null; }
+  // Two workers: one for the page's demo shapes, one for the playground, so the
+  // playground never waits behind the demos. A playground job still running when
+  // a newer one arrives is stopped (worker terminated), not finished for nothing.
   const pending = new Map();
   let seq = 0;
-  function plan(job, onMsg) {
+  function makeWorker() {
+    try { const w = new Worker('assets/worker.js'); w.onmessage = ev => deliver(ev.data); return w; } catch (e) { return null; }
+  }
+  const workers = { demo: makeWorker(), pad: makeWorker() };
+  let padBusy = null;   // id of the playground job the pad worker is on
+  function plan(job, onMsg, lane = 'demo') {
     const id = ++seq;
     pending.set(id, onMsg);
-    if (worker) { worker.postMessage(Object.assign({ id }, job)); return id; }
+    if (lane === 'pad' && workers.pad) {
+      if (padBusy !== null) { workers.pad.terminate(); pending.delete(padBusy); workers.pad = makeWorker(); }
+      padBusy = id;
+    }
+    const w = workers[lane];
+    if (w) { w.postMessage(Object.assign({ id }, job)); return id; }
     // Fallback (for example when opened from file://): run on the main thread.
     setTimeout(() => runInline(Object.assign({ id }, job)), 20);
     return id;
@@ -73,8 +84,10 @@
     t0 = performance.now();
     const r = TL.marginSolve(sim, t); deliver({ id, kind: 'ours', iterations: r.iterations, ...ev(r.dose, performance.now() - t0) });
   }
-  function deliver(m) { const cb = pending.get(m.id); if (cb) cb(m); if (m.kind === 'ours') pending.delete(m.id); }
-  if (worker) worker.onmessage = ev => deliver(ev.data);
+  function deliver(m) {
+    const cb = pending.get(m.id); if (cb) cb(m);
+    if (m.kind === 'ours') { pending.delete(m.id); if (m.id === padBusy) padBusy = null; }
+  }
 
   // ---------------------------------------------------------------- model strip
   (function heroStrip() {
@@ -243,7 +256,7 @@
       $('.iou', p).firstChild.textContent = m.iou.toFixed(3);
       $('.meta', p).innerHTML = `mean dose ${m.meanDose.toFixed(2)}<br>${m.ms < 1000 ? Math.round(m.ms) + ' ms' : (m.ms / 1000).toFixed(1) + ' s'} in your browser${m.iterations ? ` · ${m.iterations} iterations` : ''}${lab ? '<br>printed with lab errors' : ''}`;
       if (m.kind === 'ours') lastOurs = m.dose;
-    });
+    }, 'pad');
   }
   errLabels();
   setTarget(textShape('MIC'), false);
