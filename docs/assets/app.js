@@ -1,4 +1,4 @@
-/* Page behaviour: hero strip, playground, result charts, video. */
+/* Page behaviour: beam animation, model strip, playground, result charts, video. */
 (function () {
   'use strict';
   const N = 80, CAP = 4;
@@ -6,7 +6,7 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
   // ---------------------------------------------------------------- colours
-  const STOPS = [[0, [255, 255, 255]], [0.25, [207, 225, 224]], [0.5, [112, 147, 144]], [0.75, [0, 91, 141]], [1, [29, 39, 48]]];
+  const STOPS = [[0, [2, 5, 10]], [0.2, [15, 58, 102]], [0.45, [29, 143, 214]], [0.65, [92, 210, 255]], [0.85, [255, 176, 32]], [1, [255, 244, 214]]];
   function cmap(v) {
     v = Math.max(0, Math.min(1, v));
     for (let i = 1; i < STOPS.length; i++) {
@@ -18,7 +18,7 @@
     return STOPS[STOPS.length - 1][1];
   }
   const LUT = Array.from({ length: 256 }, (_, i) => cmap(i / 255));
-  const C = { ok: [0, 91, 141], miss: [249, 157, 27], extra: [174, 82, 36], bg: [255, 255, 255], ink: [29, 39, 48], grid: [241, 237, 230] };
+  const C = { ok: [92, 210, 255], miss: [255, 176, 32], extra: [255, 90, 95], bg: [2, 5, 10], ink: [238, 243, 248], grid: [13, 20, 30] };
 
   // Render an 80x80 field into a canvas scaled by s, then optionally outline the target.
   function paint(canvas, colorAt, outline) {
@@ -31,7 +31,7 @@
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
     if (outline) {
-      ctx.strokeStyle = 'rgba(29,39,48,0.9)'; ctx.lineWidth = Math.max(1, s / 3); ctx.beginPath();
+      ctx.strokeStyle = 'rgba(238,243,248,0.85)'; ctx.lineWidth = Math.max(1, s / 3); ctx.beginPath();
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         const v = outline[y * N + x] > 0.5;
         if (x < N - 1 && v !== (outline[y * N + x + 1] > 0.5)) { ctx.moveTo((x + 1) * s, y * s); ctx.lineTo((x + 1) * s, (y + 1) * s); }
@@ -76,9 +76,10 @@
   function deliver(m) { const cb = pending.get(m.id); if (cb) cb(m); if (m.kind === 'ours') pending.delete(m.id); }
   if (worker) worker.onmessage = ev => deliver(ev.data);
 
-  // ---------------------------------------------------------------- hero strip
+  // ---------------------------------------------------------------- model strip
   (function heroStrip() {
     const cvs = $$('.steps canvas');
+    const btns = $$('.strip .toggle button');
     const target = TL.geometry('bowtie', 11);
     const plans = {};
     let shown = 'ours';
@@ -87,14 +88,14 @@
     [1, 2, 3].forEach(i => paint(cvs[i], () => C.bg));
     function show(which) {
       shown = which;
-      $$('.toggle button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.plan === which)));
+      btns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.plan === which)));
       const m = plans[which];
       if (!m) return;
       drawDose(cvs[1], m.dose);
       drawExposure(cvs[2], m.exposure);
       drawPrint(cvs[3], m.print, target);
     }
-    $$('.toggle button').forEach(b => b.addEventListener('click', () => show(b.dataset.plan)));
+    btns.forEach(b => b.addEventListener('click', () => show(b.dataset.plan)));
     plan({ target: Array.from(target), preset: 'SEM PMMA/Si', err: {} }, m => {
       if (m.kind === 'progress') { if (shown === 'ours') drawDose(cvs[1], m.dose); return; }
       plans[m.kind] = m;
@@ -258,6 +259,119 @@
     paint(c, i => target[i] > 0.5 ? [255, 255, 255] : [0, 0, 0]);
     c.toBlob(b => download('my_shape.png', b));
   });
+
+
+  // ---------------------------------------------------------------- hero: the beam writes
+  (function beamWriter() {
+    const cv = $('#beam'), ctx = cv.getContext('2d');
+    const W = 960, S = W / N;
+    cv.width = cv.height = W;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const SHAPES = [
+      ['bowtie', TL.geometry('bowtie', 11)],
+      ['letters "MIC"', textShape('MIC')],
+      ['spiral', extraShape('spiral', 3)],
+      ['rings', TL.geometry('rings', 5)],
+    ];
+    const plans = SHAPES.map(() => ({}));
+    let which = 'ours', idx = 0, t0 = performance.now(), visible = true;
+    const D = [2600, 1300, 1200, 2400]; // write, blur, develop, hold
+    const btns = $$('.field .toggle button');
+    btns.forEach(b => b.addEventListener('click', () => {
+      which = b.dataset.plan;
+      btns.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      t0 = performance.now();
+    }));
+    SHAPES.forEach(([, t], k) => plan({ target: Array.from(t), preset: 'SEM PMMA/Si', err: {} }, m => {
+      if (m.kind === 'progress') return;
+      plans[k][m.kind] = { dose: m.dose, exposure: m.exposure, print: m.print, iou: m.iou, doseImg: img80(i => LUT[Math.min(255, Math.round(m.dose[i] / CAP * 255))]), expImg: img80(i => LUT[Math.min(255, Math.round(Math.min(m.exposure[i], 2) / 2 * 255))]) };
+    }));
+    function img80(colorAt) {
+      const c = Object.assign(document.createElement('canvas'), { width: N, height: N }), x = c.getContext('2d'), im = x.createImageData(N, N);
+      for (let i = 0; i < N * N; i++) { const k = colorAt(i); im.data[4 * i] = k[0]; im.data[4 * i + 1] = k[1]; im.data[4 * i + 2] = k[2]; im.data[4 * i + 3] = 255; }
+      x.putImageData(im, 0, 0); return c;
+    }
+    const devCanvas = Object.assign(document.createElement('canvas'), { width: N, height: N });
+    const devCtx = devCanvas.getContext('2d'), devIm = devCtx.createImageData(N, N);
+    function outline(t, alpha) {
+      ctx.strokeStyle = `rgba(238,243,248,${alpha})`; ctx.lineWidth = 2; ctx.beginPath();
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const v = t[y * N + x] > 0.5;
+        if (x < N - 1 && v !== (t[y * N + x + 1] > 0.5)) { ctx.moveTo((x + 1) * S, y * S); ctx.lineTo((x + 1) * S, (y + 1) * S); }
+        if (y < N - 1 && v !== (t[(y + 1) * N + x] > 0.5)) { ctx.moveTo(x * S, (y + 1) * S); ctx.lineTo((x + 1) * S, (y + 1) * S); }
+      }
+      ctx.stroke();
+    }
+    function grid() {
+      ctx.fillStyle = '#02050a'; ctx.fillRect(0, 0, W, W);
+      ctx.strokeStyle = 'rgba(255,255,255,0.045)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let k = 0; k <= N; k += 10) { ctx.moveTo(k * S + .5, 0); ctx.lineTo(k * S + .5, W); ctx.moveTo(0, k * S + .5); ctx.lineTo(W, k * S + .5); }
+      ctx.stroke();
+    }
+    function beamAt(x, y) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 70);
+      g.addColorStop(0, 'rgba(220,245,255,0.95)'); g.addColorStop(0.08, 'rgba(92,210,255,0.8)'); g.addColorStop(0.35, 'rgba(29,143,214,0.25)'); g.addColorStop(1, 'rgba(29,143,214,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - 70, y - 70, 140, 140);
+      const col = ctx.createLinearGradient(0, 0, 0, y);
+      col.addColorStop(0, 'rgba(92,210,255,0)'); col.addColorStop(1, 'rgba(92,210,255,0.35)');
+      ctx.fillStyle = col; ctx.fillRect(x - 1.5, 0, 3, y);
+    }
+    function phaseUI(ph) { $$('.phases span').forEach((e, i) => { e.classList.toggle('on', i === ph); e.classList.toggle('done', i < ph || ph === 3); }); }
+    let lastPh = -1;
+    function frame(now) {
+      requestAnimationFrame(frame);
+      if (!visible || document.hidden) { t0 += 16; return; }
+      const target = SHAPES[idx][1], P = plans[idx][which];
+      grid();
+      if (!P) { outline(target, 0.5); beamAt(W / 2, W / 2); $('#beam-shape').textContent = SHAPES[idx][0]; $('#beam-iou').textContent = 'planning…'; t0 = now; return; }
+      let el = now - t0, ph = 0;
+      if (reduce) { el = D[0] + D[1] + D[2] + 1; }
+      while (ph < 4 && el > D[ph]) { el -= D[ph]; ph++; }
+      if (ph >= 4) { idx = (idx + 1) % SHAPES.length; t0 = now; return; }
+      const q = el / D[ph];
+      if (ph !== lastPh) { phaseUI(ph); lastPh = ph; $('#beam-shape').textContent = SHAPES[idx][0]; }
+      ctx.imageSmoothingEnabled = false;
+      if (ph === 0) {
+        const rowsF = q * N, r = Math.floor(rowsF), frac = rowsF - r;
+        if (r > 0) ctx.drawImage(P.doseImg, 0, 0, N, r, 0, 0, W, r * S);
+        const forward = r % 2 === 0, cols = Math.max(1, Math.round(frac * N));
+        if (r < N) {
+          if (forward) ctx.drawImage(P.doseImg, 0, r, cols, 1, 0, r * S, cols * S, S);
+          else ctx.drawImage(P.doseImg, N - cols, r, cols, 1, (N - cols) * S, r * S, cols * S, S);
+        }
+        outline(target, 0.28);
+        const bx = (forward ? cols : N - cols) * S, by = (r + 0.5) * S;
+        beamAt(bx, by);
+        $('#beam-iou').textContent = `writing ${Math.round(q * 100)} %`;
+      } else if (ph === 1) {
+        ctx.globalAlpha = 1 - q; ctx.drawImage(P.doseImg, 0, 0, W, W);
+        ctx.globalAlpha = q; ctx.imageSmoothingEnabled = true; ctx.drawImage(P.expImg, 0, 0, W, W);
+        ctx.globalAlpha = 1; outline(target, 0.28);
+        $('#beam-iou').textContent = 'exposure';
+      } else {
+        const thr = ph === 2 ? 2 - q : 1, d = devIm.data;
+        for (let i = 0; i < N * N; i++) {
+          const e = P.exposure[i], t = target[i] > 0.5, on = e > thr;
+          let c;
+          if (on && t) c = C.ok; else if (on) c = C.extra; else if (t && thr <= 1.0001) c = C.miss;
+          else { const k = LUT[Math.min(255, Math.round(Math.min(e, 2) / 2 * 255))]; c = [k[0] * 0.35, k[1] * 0.35, k[2] * 0.35]; }
+          d[4 * i] = c[0]; d[4 * i + 1] = c[1]; d[4 * i + 2] = c[2]; d[4 * i + 3] = 255;
+        }
+        devCtx.putImageData(devIm, 0, 0);
+        ctx.imageSmoothingEnabled = false; ctx.drawImage(devCanvas, 0, 0, W, W);
+        outline(target, 0.7);
+        if (ph === 2) {
+          ctx.shadowColor = '#5cd2ff'; ctx.shadowBlur = 24 * (1 - q);
+          $('#beam-iou').textContent = `developing · E > ${thr.toFixed(2)}`;
+          ctx.shadowBlur = 0;
+        } else {
+          $('#beam-iou').textContent = `IoU ${P.iou.toFixed(3)}`;
+        }
+      }
+    }
+    new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(cv);
+    requestAnimationFrame(frame);
+  })();
 
   // ---------------------------------------------------------------- result charts
   // Mean IoU from results/benchmark.csv (Python, host protocol).
