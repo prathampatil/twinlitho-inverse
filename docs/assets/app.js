@@ -327,6 +327,8 @@
   const missing = () => { player.classList.add('missing'); const d = $('#dl-video'); if (d) d.hidden = true; };
   src.addEventListener('error', missing);
   vid.addEventListener('error', missing);
+  // The source may have failed before this script ran.
+  if (vid.networkState === HTMLMediaElement.NETWORK_NO_SOURCE || vid.error) missing();
   $$('#chapters button').forEach(b => b.addEventListener('click', () => {
     if (player.classList.contains('missing')) return;
     vid.currentTime = +b.dataset.t; vid.play();
