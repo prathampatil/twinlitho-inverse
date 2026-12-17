@@ -12,6 +12,10 @@ The task: given a binary target nanopattern (80 × 80 px, 0.5 nm/px), return a b
 
 Host baseline (grey) against our margin solver (blue) on all 13 shape families and every test in this README; orange marks ours with robust planning or a calibration print. Drawn from the result CSVs by `python scripts/compare_all.py`. On 17 Dec every scoring script was rerun from a clean copy and reproduced every IoU in `results/` exactly (timings aside).
 
+![Host vs ours on all 13 shape families, with dose maps](figures/before_after_all.png)
+
+One unseen layout per family on the portal's SEM PMMA/Si process at 10 pA: the target, each planner's delivered dose and what it prints (`python scripts/before_after_all.py`). Our doses add assist exposure around features and push extra dose into corners and line ends, where the host's plan under-prints.
+
 ## Results (host protocol, mean over layouts)
 
 | Method | Held-out layouts (12) | Unseen bowties (8) | Process shift (12) | Time per layout |
