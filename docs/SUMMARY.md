@@ -5,36 +5,56 @@
 
 ## Problem
 
-Electron-beam lithography writes a pattern by depositing dose. Electron scattering blurs it, and the resist develops wherever exposure crosses a threshold. The inverse problem is to find a bounded dose map that prints a given target. TwinLitho scores this on 80 × 80 targets (0.5 nm pixels, 1–4 nm features) by mean IoU on three splits: 12 held-out lines/dots/rings layouts, 8 never-seen bowties, and the held-out layouts under a shifted process (1 nm beam drift, gain 0.87, wider blur) that the planner isn't told about.
+Electron-beam lithography writes a pattern by depositing dose. Electron scattering blurs it, and the resist develops wherever exposure crosses a threshold. The inverse problem is to find a bounded dose map that prints a given target. TwinLitho scores this on 80 × 80 targets (0.5 nm pixels, 1–4 nm features) by IoU, on held-out layouts, never-seen bowties, a shifted process the planner isn't told about, and (in v2) an evaluation portal that also rounds the dose to whole dwell ticks.
 
 ## Approach
 
-1. **Margin loss.** The host baseline drives exposure toward 1.4 × target with squared error. That target is unreachable near edges, and it wastes effort on pixels that are already correct. Because development is a threshold, we instead penalise each pixel only when it falls on the wrong side of the threshold or within a margin of it. We use a smooth hinge, softplus(k·z)/k, solved with bounded L-BFGS-B using the simulator's adjoint. Hyperparameters (k = 24, margin 0.10, dose cost 1e-3) were tuned on separate validation layouts.
-2. **Physics-loss CNN.** A small U-Net predicts the dose in one pass. It is trained by back-propagating the same margin loss through a differentiable PyTorch copy of the simulator (agreement to within 5e-7), with no dose labels. Optionally, 20 solver steps refine its output.
-3. **One-print calibration for process shift.** Expose a fixed calibration pattern (lines of three widths plus dots), read the developed result, fit drift, gain and core width by grid search, then replan. This uses one extra exposure, so it is reported apart from the protocol-compliant results.
-4. **Monte Carlo physics check.** Our own validated electron-scattering Monte Carlo (buried-bse) measures how substrate backscatter re-exposes resist on Si.
+1. **Margin loss.** The host baseline drives exposure toward 1.4 × target with squared error. Because development is a threshold, only which side of it each pixel lands on matters. We penalise a pixel only when it is on the wrong side or within a margin m = 0.10 of it (smooth hinge softplus(k·z)/k, k = 24, dose cost 1e-3), solved with bounded L-BFGS-B using the simulator's adjoint. Tuned on validation seeds only.
+2. **One interface for every simulator.** Each engine (host v1, host v2, a shifted process, a PyTorch copy) answers `forward(dose)` and `adjoint(residual)`. The same loss therefore runs everywhere, including inside CNN training and the v2 portal export, where the dose is snapped to the dwell-tick grid so planned and delivered scores match.
+3. **Physics-loss CNN.** A small U-Net trained, with no dose labels, by back-propagating the margin loss through the differentiable simulator. Optionally 20 solver steps refine it.
+4. **Robust planner.** Plans against 9 processes (dose ×0.9/1.0/1.1 × blur ×0.9/1.0/1.3), minimising a soft worst case.
+5. **Closed loop.** Print a fixed calibration pattern twice (dose 1.3 and 2.2; one threshold print cannot separate a dose error from a blur error), fit drift, gain and blur by grid search (~1 s), then plan robustly around the fit.
 
-## Results (mean IoU)
+## Results
+
+**Host v1 benchmark (mean IoU).** Our reproduction of the host's baselines matches their reference CSV exactly.
 
 | | Held-out | Bowties | Shift | ms/layout |
 |---|---:|---:|---:|---:|
 | Host physics, 35 steps | 0.320 | 0.795 | 0.082 | 52 |
-| Host ML (+ refine) | 0.207 (0.240) | 0.794 (0.762) | 0.097 (0.069) | 1–12 |
+| Host ML | 0.207 | 0.794 | 0.097 | 1–12 |
 | **Margin solver** | **0.928** | **0.979** | 0.198 | 45 |
-| **Physics-loss CNN** | **0.949** | 0.935 | 0.222 | 13 |
+| **Physics-loss CNN** | 0.949 | 0.935 | 0.222 | 13 |
 | **CNN + 20 steps** | **0.954** | **0.985** | 0.223 | 31 |
 | *One calibration print (extra exposure)* | | | ***0.818*** | 49 |
 | *Oracle, true process known* | | | *0.830* | |
 
-- Our methods leave no missing contours on held-out layouts or bowties. The host physics baseline misses 4 of 12. Mean contour error falls from 0.79 nm to 0.04–0.08 nm.
-- The CNN is more accurate than the solver it stands in for (0.949 vs 0.928) and 3.5× faster. On the unseen bowtie family it needs 20 refinement steps to reach 0.985.
-- **Process shift is a measurement problem, not a planning problem.** A 1 nm drift on 2 nm features ruins IoU whatever the dose. Averaging the loss over plausible drifts (a robust ensemble) does not help: 0.25 on the test shift, and 0.45 vs 0.46 on validation, a negative result. One calibration print recovers the drift exactly and gain to within 0.6 %, which lifts IoU from 0.20 to 0.82, within 0.012 of the known-process ceiling. On 8 other prior-sampled shifts it matches the ceiling (0.914 vs 0.914).
-- **The 13 nm "halo" is not substrate backscatter.** At 30 keV our Monte Carlo gives a backscatter-to-forward energy ratio of η_E = 0.49 (η = 0.163). The halo spreads over σ ≈ 2.5 µm, and only 0.07 % of it lands inside the 40 nm field. At these scales substrate backscatter is a near-uniform, pattern-density-dependent offset, equivalent to a gain change of up to ~1.5×. That is the same kind of perturbation as the benchmark's process shift, and a physical reason to calibrate per layout rather than trust one fixed model.
+**Host v2 portal.** On the portal's default case (SEM PMMA/Si, bowtie seed 2026, 10 pA) the host scores 0.756, we score 0.967, and 0.982 with the robust planner, verified with the portal's own JavaScript. Over an unseen sweep (4 instrument presets × 8 shape families × 3 new seeds) the host scores 0.56 on its own shape families and 0.70 on crosses, L-bends, letters and polygons; we score 0.955 and 0.978.
 
-## Failure case
+**Stress test: is it just gaming the scorer?** We score plans with an independently written FFT simulator under physics the planner never sees: gain ±8 %, beam 25 % blurrier, half-pixel drift, 5 % shot noise, 3 % resist threshold spread, 0.5 nm acid diffusion, an 8 % exponential PSF tail, and all together (176 cases, 16 unseen layouts). We are never worse than the host (the 5 ties are 0 vs 0, 1.5 nm dots under a blurrier beam). Removing the margin lowers every row, most for a dose 8 % low (0.82 → 0.68), so the margin does real work. But the numbers are honest about limits: 0.94 nominal falls to 0.69 with a blurrier beam and 0.65 with all errors combined, and the dose window for IoU ≥ 0.9 is only about ±5 %.
 
-The worst held-out layout is a sparse array of 1.8 nm dots (IoU 0.81). The features are close to the 1.1 nm core blur, so each wrong edge pixel costs a lot of IoU (figure 2, bottom row).
+**Sealed robustness tests.** Every setting below was chosen on validation layouts by a rule fixed in advance and frozen to a file; the test stage refuses to run without it and ran once, on new seeds.
 
-## Reproducibility and data use
+| Mean IoU | Host | Ours, nominal | Ours, robust | Calibrate + robust |
+|---|---:|---:|---:|---:|
+| No error | 0.30 | 0.85 | 0.87 | |
+| Random lab errors | 0.24 | 0.62 | **0.71** | |
+| Worst of 6 lab errors | 0.17 | 0.45 | **0.58** | |
+| Beam 25 % blurrier | 0.19 | 0.54 | **0.69** | |
+| Lab errors + unknown drift (−2..+3 px) | 0.23 | 0.45 | 0.49 | **0.83** (worst 0.76) |
+| Time | 44 ms | 37 ms | 3.0 s | 3.9 s + 2 prints |
 
-The host splits, seeds, processes, metrics and timing rule are unchanged, and our reproduction of the host baselines matches their reference CSV exactly. Tuning used validation seeds 50–61 only. The CNN was trained on 2000 layouts (seeds 1000–2999) from the host's own generator, with no bowties. Per-layout CSV, scripts, seeds, a trained model and tests are in the repository. Everything runs on a 4-core CPU in about 25 minutes. Not attempted: the v2.0 drive-mode (dwell-recipe) extension.
+- The robust planner buys robustness at 80× the time and slightly worse results on 3 of 16 layouts (worst: an L-bend, 0.91 → 0.84); on a perfect beam it gives up some accuracy on tiny dots (1.00 → 0.94). Its gains come mostly from errors inside its own grid; on drift and diffusion they are small or none.
+- **Process shift is a measurement problem, not a planning problem.** A 1 nm drift on 2 nm features ruins IoU whatever the dose. The closed loop is the single biggest gain (0.45 → 0.83) and is never worse than any open-loop method on any of the 16 test layouts.
+
+**Monte Carlo physics check.** Our own electron Monte Carlo (buried-bse) at 30 keV in bulk Si gives backscatter yield η = 0.163 (energy-weighted 0.49), spread over σ ≈ 2.5 µm, with only 0.07 % of it inside 20 nm. So the benchmark's 13 nm, 18 % halo is not substrate backscatter. Real backscatter acts as a pattern-density-dependent gain change of up to ~1 + 0.49 × local density: the same kind of error as the benchmark's process shift, and one more reason to calibrate.
+
+## Negative results and failure cases
+
+- Averaging the loss over plausible drifts (a robust ensemble) lowers validation IoU (0.45 vs 0.46) at 10× the cost: it blurs the plan instead of hedging it.
+- The worst held-out layout is a sparse array of 1.8 nm dots (IoU 0.81), close to the 1.1 nm core blur.
+- Not attempted: beam-path optimisation (dwell order, settle time) for the v2 digital twin.
+
+## Reproducibility
+
+Host code is vendored unchanged (upstream 54b9523); splits, seeds, metrics and timing rule are the host's. All tuning used validation seeds; test stages read a frozen choice file and tune nothing. The CNN was trained on 2000 generator layouts with no bowties. Per-layout CSVs, one script per experiment, a trained model and tests are in the repository. Everything runs on a 4-core CPU in about 25 minutes.

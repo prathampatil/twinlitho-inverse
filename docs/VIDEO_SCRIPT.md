@@ -1,21 +1,24 @@
 # 2-minute video script
 
-Roughly 270 spoken words at a calm pace. The screen cue for each segment is in brackets.
+Roughly 290 spoken words at a calm pace. The screen cue for each segment is in brackets.
 
-**0:00–0:15 · The problem** [README title, then figure 2, top-left target]
-"In electron-beam lithography, the dose you write gets blurred by electron scattering. The resist then develops wherever exposure crosses a threshold. TwinLitho asks for a dose map that prints a given nanopattern, scored by IoU on held-out layouts, unseen bowties, and a shifted process."
+**0:00–0:12 · The problem** [README title, then figure 2, top-left target]
+"In electron-beam lithography, the dose you write gets blurred by electron scattering, and the resist develops wherever exposure crosses a threshold. TwinLitho asks for the dose map that prints a given nanopattern."
 
-**0:15–0:45 · The key idea** [figure 2, host vs our columns]
-"The baseline pushes exposure toward a fixed value with squared error. But development is a threshold: a pixel is either printed or not. So we only penalise pixels on the wrong side of the threshold, with a small safety margin, and solve with bounded L-BFGS. On this ring array, that's the difference between IoU 0.05 and 0.83."
+**0:12–0:35 · The key idea** [figures/before_after.png]
+"The baseline pushes exposure toward a fixed value with squared error. But development is a threshold: a pixel is printed or it isn't. So we only penalise pixels on the wrong side of the threshold, with a small safety margin, and solve with bounded L-BFGS. Across eight shape families, dots go from IoU 0.25 to 1.0, letters from 0.41 to 0.91."
 
-**0:45–1:05 · Results** [figure 1]
-"Across the benchmark, held-out IoU goes from 0.32 to 0.93, and bowties from 0.80 to 0.98. We then trained a small U-Net through a differentiable copy of the simulator, with no labels. It reaches 0.95 in 13 milliseconds, and 0.99 on bowties with 20 refinement steps."
+**0:35–0:55 · Benchmark and portal** [figure 1, then the host's challenge.html portal with our JSON loaded]
+"On the benchmark, held-out IoU goes from 0.32 to 0.93, bowties from 0.80 to 0.98. A small U-Net trained through the simulator with no labels does it in 13 milliseconds. On the host's v2 portal we score 0.97 against 0.76, and 0.98 on shapes neither of us tuned on."
 
-**1:05–1:35 · Process shift** [figure 3]
-"Under the shifted process, every planner collapses, including ours. The reason is a one-nanometre beam drift on two-nanometre features. Averaging over possible drifts doesn't help either; we show that as a negative result. What does help is what a lab would do: print one calibration pattern, fit drift, gain and blur to it, and replan. That recovers the drift exactly and lifts IoU from 0.20 to 0.82, against 0.83 if you knew the true process."
+**0:55–1:20 · Is it gaming the scorer?** [stress test numbers from the summary]
+"To check, we wrote an independent simulator with physics the planner never saw: gain errors, a blurrier beam, drift, shot noise, diffusion. We're never worse than the host, and the margin clearly helps. But honestly, a 25 percent blurrier beam drops us from 0.94 to 0.69."
 
-**1:35–1:55 · Physics check** [figure 4]
-"Finally, we ran our own electron Monte Carlo on silicon. Real substrate backscatter at 30 keV spreads over microns, not 13 nanometres. Inside a 40 nm field it acts like a pattern-dependent gain change of up to 50 percent: one more physical reason to calibrate."
+**1:20–1:45 · Robust planning and the closed loop** [figures/before_after_robust.png, then the sealed-test table]
+"So we plan against nine possible processes at once. On a fresh, sealed test set that lifts our worst case from 0.45 to 0.58. The biggest gain is what a lab would do: print a calibration pattern at two doses, fit drift, gain and blur, then plan. In a sealed test on unknown machines that takes us from 0.45 to 0.83."
+
+**1:45–1:55 · Physics check** [figure 4]
+"Our own Monte Carlo shows real substrate backscatter spreads over microns: it acts like a gain change, one more reason to calibrate."
 
 **1:55–2:00 · Close** [repo link]
-"All code, per-layout results and a trained model are in the repo. Thanks."
+"Code, per-layout results and a trained model are in the repo. Thanks."
