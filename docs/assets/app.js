@@ -250,8 +250,12 @@
       const p = m.kind === 'progress' ? panels.ours : panels[m.kind];
       const [doseCv, printCv] = $$('canvas', p);
       drawDose(doseCv, m.dose, t);
-      if (m.kind === 'progress') { $('.meta', p).textContent = `iteration ${m.it}…`; return; }
       drawPrint(printCv, m.print, t);
+      if (m.kind === 'progress') {
+        $('.iou', p).firstChild.textContent = m.iou.toFixed(3);
+        $('.meta', p).innerHTML = `mean dose ${m.meanDose.toFixed(2)}<br>refining… iteration ${m.it} of up to 200`;
+        return;
+      }
       p.classList.remove('working');
       $('.iou', p).firstChild.textContent = m.iou.toFixed(3);
       $('.meta', p).innerHTML = `mean dose ${m.meanDose.toFixed(2)}<br>${m.ms < 1000 ? Math.round(m.ms) + ' ms' : (m.ms / 1000).toFixed(1) + ' s'} in your browser${m.iterations ? ` · ${m.iterations} iterations` : ''}${lab ? '<br>printed with lab errors' : ''}`;

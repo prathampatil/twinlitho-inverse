@@ -33,7 +33,10 @@ self.onmessage = (ev) => {
   if (!which || which === 'ours') {
     const t0 = performance.now();
     const res = TL.marginSolve(sim, t, {
-      onIter: (it, f, x) => { if (it > 0 && it % 20 === 0) self.postMessage({ id, kind: 'progress', it, dose: x }); },
+      onIter: (it, f, x) => {
+        // Show the print and score so far: the IoU usually settles well before the last iteration.
+        if (it > 0 && it % 20 === 0) self.postMessage({ id, kind: 'progress', it, ...evaluate(sim, lab, t, x, performance.now() - t0) });
+      },
     });
     self.postMessage({ id, kind: 'ours', iterations: res.iterations, ...evaluate(sim, lab, t, res.dose, performance.now() - t0) });
   }
