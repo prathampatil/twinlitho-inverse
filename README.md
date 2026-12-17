@@ -169,6 +169,21 @@ Caveats:
 - On 3 of the 16 layouts it is slightly worse or equal under lab errors. The largest loss is the L-bend seed 13001, 0.91 to 0.84.
 - Absolute IoU under realistic errors is still only about 0.7. Measuring the real blur and dose remains the biggest win.
 
+## Closing the loop: measure the machine, then plan
+
+`tli/closedloop.py` does what a lab would do. It prints a fixed calibration pattern (lines of three widths and a row of dots) twice, at dose 1.3 and dose 2.2, on the real machine. Two doses are needed because one threshold print cannot tell a dose error from a blur error. It then fits the model's whole-pixel drift, gain and beam blur to both prints (a grid search, about 1 s), and plans with the robust planner around the fitted values. That covers what the fit cannot see: sub-pixel drift, diffusion, noise and fit error.
+
+**Protocol** (`scripts/closedloop_eval.py`): each trial is a new hidden "machine". It has the lab errors of the robust test, plus an unknown whole-pixel drift on top of the nominal one (dx -2 to +3 px, dy -2 to +2 px). Validation (layouts 14000+, RNG seed 3) compared three variants: calibrate, then plan with the nominal planner, robust narrow or robust wide. The rule fixed in advance froze the best mean IoU, which was robust narrow (0.877, vs 0.869 wide and 0.852 nominal). The sealed test ran once on layouts 15000+ with RNG seed 4: 16 unseen layouts, 4 machines each.
+
+| Planner | Mean IoU | Worst of 4 machines | Time |
+|---|---|---|---|
+| Host v2 inverse | 0.23 | 0.19 | 51 ms |
+| Ours, nominal (open loop) | 0.45 | 0.30 | 46 ms |
+| Ours, robust (open loop) | 0.49 | 0.32 | 3.3 s |
+| **Calibrate, then robust plan (frozen)** | **0.83** | **0.76** | 3.9 s + two test prints |
+
+The closed loop is never worse than an open-loop planner on any of the 16 layouts. Its weakest cases are the smallest features: dots seed 15001 at 0.44, and rings at 0.61 and 0.76. Those features are near the beam's resolution, so any blur left unmeasured costs them a lot. The cost is two extra exposures per machine or session, which is standard practice in e-beam labs (dose tests).
+
 ## Limitations and failures
 
 - The CNN is trained for one nominal process. Like every planner here, it can't fix drift it doesn't know about.
