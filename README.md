@@ -244,7 +244,7 @@ The host's v2 brief also asks for a better beam path. Its virtual instrument est
 - Our worst held-out case is a sparse dot array (dots seed 103, IoU 0.81, figure 2, bottom row). Its dots are 1.8 nm across, close to the 1.1 nm core blur, so a few edge pixels are always wrong, and each one costs a lot of IoU on so few pixels.
 - The robust ensemble planner costs about 10× more time and slightly *lowers* validation IoU (0.45 vs 0.46). Averaging over drift blurs the plan instead of hedging it. We report it as a negative result.
 - Write-time results use the host's settle model; the path ordering uses our own jump-settle assumption, not a measured stage. Beam-current choice, dose-dependent settle and pattern-generator dynamics are not modelled.
-- The Monte Carlo uses bulk Si and a thin-resist approximation. It has no secondary electrons and no resist chemistry.
+- The Monte Carlo uses bulk Si and a thin-resist approximation. It models secondary electrons escaping the substrate (Lin & Joy 2005) but not those made inside the resist, and has no resist chemistry.
 
 ## Layout
 
@@ -260,7 +260,8 @@ tli/select.py        feature-size switch between planners (negative result)
 tli/path.py          fewer shots and a shorter beam path for the v2 digital twin
 scripts/             one script per result (see Reproduce)
 results/             benchmark.csv and all intermediate tables/logs
-figures/             figures 1–4
+figures/             figures 1–4, before/after, explainers
+docs/                summary (SUMMARY.md, SUMMARY.pdf), video script and slides, related work, Valency notes
 third_party/         TwinLitho simulator (MIT, unchanged, upstream commit in UPSTREAM_COMMIT); bse_sim MC
 ```
 
