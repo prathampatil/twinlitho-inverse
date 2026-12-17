@@ -275,10 +275,29 @@ tli/path.py          fewer shots and a shorter beam path for the v2 digital twin
 scripts/             one script per result (see Reproduce)
 results/             benchmark.csv and all intermediate tables/logs
 figures/             figures 1–4, before/after, explainers
-docs/                summary (SUMMARY.md, SUMMARY.pdf), video script, teleprompter text and slides, related work, Valency notes
+docs/                project website (index.html, assets/, media/ with the explainer video), summary (SUMMARY.md, SUMMARY.pdf),
+                     video_slides.pdf (the 13 slides as shown in the video), related work, Valency notes
 third_party/         TwinLitho simulator (MIT, unchanged, upstream commit in UPSTREAM_COMMIT); bse_sim MC
 ```
 
+## Timeline, credits and disclosure
+
+**Timeline.** All work was done during MIC Hackathon 3 (15–17 December 2026). Nothing was started before the hackathon:
+
+- `buried-bse` (the Monte Carlo electron simulator, vendored here in `third_party/bse_sim`): repository created 15 Dec 2026, first code commit 15 Dec 2026, 14:38 UTC ([commit history](https://github.com/prathampatil/buried-bse/commits/main)).
+- This repository: first commit 16 Dec 2026, 10:14 UTC ([commit history](https://github.com/prathampatil/twinlitho-inverse/commits/main)).
+
+**External code and data.**
+
+- Challenge, simulator, baselines, data splits and reference results: Kenan Elibol (MPI-FKF), [KenanElibol/TwinLitho](https://github.com/KenanElibol/TwinLitho), MIT licence. Vendored unchanged in `third_party/twinlitho` at upstream commit 54b9523 (`UPSTREAM_COMMIT`, `LICENSE`).
+- Libraries: NumPy, SciPy (L-BFGS-B), PyTorch, Matplotlib, Numba (Monte Carlo only) and pytest. Playwright/Chromium was used only to check our portal files with the host's own `challenge.html` scoring script.
+- Physics models in the Monte Carlo are published ones, cited in the `third_party/bse_sim` source: single-scattering Monte Carlo after D. C. Joy, screened Rutherford elastic scattering, Joy–Luo modified Bethe energy loss, and the Lin & Joy (2005) secondary-electron model.
+- Papers that the methods build on, found with the Valency research corpus, are cited in `docs/RELATED_WORK.md` and `docs/SUMMARY.pdf`; how Valency was used is in `docs/VALENCY.md`.
+- No pretrained models are used. The U-Net in `models/` was trained from scratch here (`scripts/train_cnn.py`).
+- Slide and website colours: combination No. 312 from Sanzo Wada's *A Dictionary of Color Combinations*. Fonts on the website: Inter, JetBrains Mono and Space Grotesk (Google Fonts, SIL Open Font License).
+
+**AI assistance.** This project was developed by Prathamesh Patil with Claude (Anthropic) as an AI coding and writing assistant. Prathamesh chose the challenge and the direction of the work, made the decisions on method and evaluation, and checked the results. Claude wrote much of the code, figures and text under that direction. Commits made with Claude's help carry a `Co-Authored-By: Claude` trailer.
+
 ## Credits
 
-Challenge, simulator and baselines: Kenan Elibol (MPI-FKF), [KenanElibol/TwinLitho](https://github.com/KenanElibol/TwinLitho), MIT licence. Monte Carlo: the author's buried-bse simulator (vendored in `third_party/bse_sim`). Built for MIC Hackathon 3, December 2026.
+Challenge, simulator and baselines: Kenan Elibol (MPI-FKF), [KenanElibol/TwinLitho](https://github.com/KenanElibol/TwinLitho), MIT licence. Monte Carlo: the author's [buried-bse](https://github.com/prathampatil/buried-bse) simulator (vendored in `third_party/bse_sim`). Built for MIC Hackathon 3, December 2026, by Prathamesh Patil (TU Wien, team Single Electron).
