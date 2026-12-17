@@ -46,6 +46,10 @@ We add a small dose cost λ·mean(dose) and solve with bounded L-BFGS-B, so 0 �
 
 A small U-Net (`tli/cnn.py`) maps a target to a dose in one pass. It is trained by back-propagating the same margin loss through a PyTorch copy of the TwinLitho forward model. That copy matches the NumPy simulator to within 5e-7 (unit test). The network never sees a solver output, so it learns to solve the inverse problem itself. It beats the solver it replaces on held-out layouts (0.949 vs 0.928) and is 3.5× faster. On never-seen bowties it drops to 0.935, and 20 solver steps from its output bring that back to 0.985.
 
+![CNN training](figures/cnn_training.png)
+
+Training is quick and stable (`scripts/cnn_training_curve.py`, `scripts/plot_cnn_training.py`). After each epoch we scored the network on our 36 validation layouts, which it never trains on. Validation IoU goes from 0 after epoch 1 (the dose is still too low to print) to 0.81 by epoch 5, passes the margin solver (0.92) for good at epoch 13 and levels off at 0.95 from epoch 17. The dips at epochs 7, 12 and 16 come while the one-cycle learning rate is still high; it falls to zero by epoch 25. This curve comes from a rerun with the same data, settings and seed as `models/unet_nominal.pt`. CPU floating-point order makes the weights differ slightly (per-epoch loss within 4 %), but both models score 0.952 on validation.
+
 ### 3. Process shift: drift can't be averaged away, but it can be measured once
 
 The host's shifted process moves the beam by (+2, +1) px (1 nm and 0.5 nm), lowers gain to 0.87 and widens the core blur to 1.35 nm. On 1–4 nm features, a 1 nm misregistration alone ruins IoU whatever the dose. So the nominal plan, our robust ensemble planner (0.251), and the CNN all stay near 0.2.
