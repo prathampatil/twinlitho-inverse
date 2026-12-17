@@ -84,7 +84,9 @@ def training_masks(n, start=1000, size=80, pitch=0.5):
     return np.stack([geometry(fams[i % 3], start + i, size, pitch) for i in range(n)]).astype(np.float32)
 
 
-def train(twin, n_layouts=3000, epochs=40, batch=32, lr=2e-3, lam=DEFAULTS['lam'], seed=0, log=print):
+def train(twin, n_layouts=3000, epochs=40, batch=32, lr=2e-3, lam=DEFAULTS['lam'], seed=0, log=print,
+          on_epoch=None):
+    """on_epoch(epoch, net, mean_loss), if given, runs after each epoch (eval only; no effect on training)."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     sim = TorchTwin(twin)
@@ -108,6 +110,11 @@ def train(twin, n_layouts=3000, epochs=40, batch=32, lr=2e-3, lam=DEFAULTS['lam'
             opt.zero_grad(); loss.backward(); opt.step(); sched.step()
             tot += loss.item()
         log(f'epoch {ep + 1}/{epochs} loss {tot / (len(data) // batch):.5f}')
+        if on_epoch is not None:
+            net.eval()
+            with torch.no_grad():
+                on_epoch(ep + 1, net, tot / (len(data) // batch))
+            net.train()
     return net.eval()
 
 
